@@ -181,28 +181,43 @@ export default function SuppliersPage() {
     setLoadError("");
 
     try {
-      const [supplierResponse, purchaseResponse] =
-        await Promise.all([
-          supabase
-            .from("suppliers")
-            .select("*")
-            .order("supplier_name", { ascending: true }),
-          supabase
-            .from("purchases")
-            .select("*")
-            .order("purchase_date", { ascending: false })
-            .order("created_at", { ascending: false }),
-        ]);
+      // Read all supplier, purchase and payment rows in 1,000-row pages.
 
-      if (supplierResponse.error) throw supplierResponse.error;
-      if (purchaseResponse.error) throw purchaseResponse.error;
+      const supplierRows: Record<string, unknown>[] = [];
 
-      const safeSuppliers =
-        (supplierResponse.data || []) as unknown as SupplierRow[];
+      for (let offset = 0; ; offset += 1000) {
 
-      const safePurchases = (
-        (purchaseResponse.data || []) as unknown as PurchaseRow[]
-      ).filter((purchase) => !purchase.deleted_at);
+        const { data, error } = await supabase.from("suppliers").select("*").order("supplier_name", { ascending: true }).range(offset, offset + 999);
+
+        if (error) throw error;
+
+        const batch = data || [];
+
+        supplierRows.push(...(batch as Record<string, unknown>[]));
+
+        if (batch.length < 1000) break;
+
+      }
+
+      const purchaseRows: Record<string, unknown>[] = [];
+
+      for (let offset = 0; ; offset += 1000) {
+
+        const { data, error } = await supabase.from("purchases").select("*").order("purchase_date", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + 999);
+
+        if (error) throw error;
+
+        const batch = data || [];
+
+        purchaseRows.push(...(batch as Record<string, unknown>[]));
+
+        if (batch.length < 1000) break;
+
+      }
+
+      const safeSuppliers = supplierRows as unknown as SupplierRow[];
+
+      const safePurchases = (purchaseRows as unknown as PurchaseRow[]).filter((purchase) => !purchase.deleted_at);
 
       setSuppliers(
         safeSuppliers.filter(
