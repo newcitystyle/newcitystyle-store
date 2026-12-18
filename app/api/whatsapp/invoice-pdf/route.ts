@@ -2354,7 +2354,7 @@ export async function POST(request: NextRequest) {
         whatsappTextSent: true,
         message:
           "NEW CITY STYLE invoice PDF sent to WhatsApp successfully.",
-        billNumber: invoice.billNumber,
+        billNumber: invoiceDetails.billNumber,
         fileName: invoiceFileName,
         recipientPhone,
         messageMode:
