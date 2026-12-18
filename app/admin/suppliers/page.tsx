@@ -226,25 +226,22 @@ export default function SuppliersPage() {
       );
       setPurchases(safePurchases);
 
-      const paymentResponse = await supabase
-        .from("supplier_payments")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (paymentResponse.error) {
-        console.warn(
-          "supplier_payments table could not be loaded:",
-          paymentResponse.error.message,
-        );
+      const paymentRows: Record<string, unknown>[] = [];
+      let paymentLoadError: string | null = null;
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("supplier_payments").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
+        if (error) { paymentLoadError = error.message; break; }
+        const batch = data || [];
+        paymentRows.push(...(batch as Record<string, unknown>[]));
+        if (batch.length < 1000) break;
+      }
+      if (paymentLoadError) {
+        console.warn("supplier_payments table could not be loaded:", paymentLoadError);
         setPayments([]);
-        setPaymentHistoryWarning(
-          `Supplier payment history could not be loaded: ${paymentResponse.error.message}`,
-        );
+        setPaymentHistoryWarning(`Supplier payment history could not be loaded: ${paymentLoadError}`);
       } else {
         setPaymentHistoryWarning("");
-        setPayments(
-          (paymentResponse.data || []) as unknown as SupplierPaymentRow[],
-        );
+        setPayments(paymentRows as unknown as SupplierPaymentRow[]);
       }
     } catch (error) {
       console.error(error);
