@@ -329,26 +329,47 @@ export default function SalesHistoryPage() {
     setLoading(true);
     setErrorText("");
 
-    const [salesResult, exchangeResult, refundsResult, creditResult] = await Promise.all([
-      supabase
-        .from("pos_sales")
-        .select("*")
-        .eq("is_deleted", false)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("pos_exchange_settlements")
-        .select(
-          "id,return_id,sale_id,difference_amount,settlement_direction,settlement_method,settlement_status,created_at"
-        )
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("pos_refunds")
-        .select("sale_id,return_id,amount,refund_status")
-        .eq("refund_status", "completed"),
-      supabase
-        .from("customer_credit_accounts")
-        .select("current_balance,is_active"),
-    ]);
+    // Fetch complete sales, exchange, refund and customer-credit datasets.
+    const salesRows: Sale[] = [];
+    let salesLoadError: { message: string } | null = null;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("pos_sales").select("*").eq("is_deleted", false).order("created_at", { ascending: false }).range(offset, offset + 999);
+      if (error) { salesLoadError = error; break; }
+      const batch = (data || []) as Sale[];
+      salesRows.push(...batch);
+      if (batch.length < 1000) break;
+    }
+    const exchangeRows: Array<{ id: string; return_id?: string | null; sale_id?: string | null; difference_amount?: number | string | null; settlement_direction?: string | null; settlement_method?: string | null; settlement_status?: string | null; created_at?: string | null }> = [];
+    let exchangeLoadError: { message: string } | null = null;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("pos_exchange_settlements").select("id,return_id,sale_id,difference_amount,settlement_direction,settlement_method,settlement_status,created_at").order("created_at", { ascending: false }).range(offset, offset + 999);
+      if (error) { exchangeLoadError = error; break; }
+      const batch = data || [];
+      exchangeRows.push(...(batch as typeof exchangeRows));
+      if (batch.length < 1000) break;
+    }
+    const refundRows: Array<{ sale_id?: string | null; return_id?: string | null; amount?: number | string | null; refund_status?: string | null }> = [];
+    let refundsLoadError: { message: string } | null = null;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("pos_refunds").select("sale_id,return_id,amount,refund_status").eq("refund_status", "completed").range(offset, offset + 999);
+      if (error) { refundsLoadError = error; break; }
+      const batch = data || [];
+      refundRows.push(...(batch as typeof refundRows));
+      if (batch.length < 1000) break;
+    }
+    const creditRows: CustomerCreditAccount[] = [];
+    let creditLoadError: { message: string } | null = null;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase.from("customer_credit_accounts").select("current_balance,is_active").range(offset, offset + 999);
+      if (error) { creditLoadError = error; break; }
+      const batch = (data || []) as CustomerCreditAccount[];
+      creditRows.push(...batch);
+      if (batch.length < 1000) break;
+    }
+    const salesResult = { data: salesRows, error: salesLoadError };
+    const exchangeResult = { data: exchangeRows, error: exchangeLoadError };
+    const refundsResult = { data: refundRows, error: refundsLoadError };
+    const creditResult = { data: creditRows, error: creditLoadError };
 
     if (creditResult.error) {
       console.error("Unable to load live customer dues:", creditResult.error);

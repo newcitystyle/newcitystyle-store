@@ -288,61 +288,71 @@ export default function CustomerDuesPage() {
 
     try {
 
-      const { data: accountData, error: accountError } = await supabase
+      // Supabase caps each response at 1,000 rows. Page through every ledger table.
 
-        .from("customer_credit_accounts")
+      const accountData: Record<string, unknown>[] = [];
 
-        .select("*")
+      for (let offset = 0; ; offset += 1000) {
 
-        .order("current_balance", { ascending: false });
+        const { data, error } = await supabase.from("customer_credit_accounts").select("*").order("current_balance", { ascending: false }).range(offset, offset + 999);
 
+        if (error) throw error;
 
+        const batch = data || [];
 
-      if (accountError) throw accountError;
+        accountData.push(...(batch as Record<string, unknown>[]));
 
-
-
-      const { data: transactionData, error: transactionError } = await supabase
-
-        .from("customer_credit_transactions")
-
-        .select("*")
-
-        .order("created_at", { ascending: false });
-
-
-
-      if (transactionError) throw transactionError;
-
-
-
-      const { data: reminderData, error: reminderError } = await supabase
-
-        .from("credit_reminder_logs")
-
-        .select("*")
-
-        .order("created_at", { ascending: false });
-
-
-
-      if (reminderError) {
-
-        console.warn("Reminder logs could not be loaded:", reminderError.message);
+        if (batch.length < 1000) break;
 
       }
 
 
 
-      setAccounts((accountData || []) as unknown as CreditAccount[]);
+      const transactionData: Record<string, unknown>[] = [];
 
-      setTransactions(
+      for (let offset = 0; ; offset += 1000) {
 
-        (transactionData || []) as unknown as CreditTransaction[],
+        const { data, error } = await supabase.from("customer_credit_transactions").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
 
-      );
+        if (error) throw error;
 
-      setReminderLogs((reminderData || []) as unknown as ReminderLog[]);
+        const batch = data || [];
+
+        transactionData.push(...(batch as Record<string, unknown>[]));
+
+        if (batch.length < 1000) break;
+
+      }
+
+
+
+      const reminderData: Record<string, unknown>[] = [];
+
+      let reminderLoadError: string | null = null;
+
+      for (let offset = 0; ; offset += 1000) {
+
+        const { data, error } = await supabase.from("credit_reminder_logs").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
+
+        if (error) { reminderLoadError = error.message; break; }
+
+        const batch = data || [];
+
+        reminderData.push(...(batch as Record<string, unknown>[]));
+
+        if (batch.length < 1000) break;
+
+      }
+
+      if (reminderLoadError) console.warn("Reminder logs could not be loaded:", reminderLoadError);
+
+
+
+      setAccounts(accountData as unknown as CreditAccount[]);
+
+      setTransactions(transactionData as unknown as CreditTransaction[]);
+
+      setReminderLogs(reminderData as unknown as ReminderLog[]);
 
     } catch (error) {
 

@@ -110,26 +110,51 @@ export default function PartyLedgersPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [c, ct, s, p, sp] = await Promise.all([
-        supabase.from("customer_credit_accounts").select("*").eq("is_active", true).order("current_balance", { ascending: false }),
-        supabase.from("customer_credit_transactions").select("*").order("created_at", { ascending: false }).limit(1000),
-        supabase.from("suppliers").select("*").eq("is_active", true).order("current_balance", { ascending: false }),
-        supabase.from("purchases").select("id,purchase_number,supplier_id,purchase_date,total_amount,paid_amount,due_amount,payment_status,due_date").is("deleted_at", null).order("purchase_date", { ascending: false }).limit(1000),
-        supabase.from("supplier_payments").select("*").order("payment_date", { ascending: false }).limit(1000),
-      ]);
-      if (c.error) throw c.error;
-      if (ct.error) throw ct.error;
-      if (s.error) throw s.error;
-      if (p.error) throw p.error;
-      if (sp.error) throw sp.error;
-
-      const cRows = (c.data || []) as CustomerAccount[];
-      const sRows = (s.data || []) as Supplier[];
+      const cRows: CustomerAccount[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("customer_credit_accounts").select("*").eq("is_active", true).order("current_balance", { ascending: false }).range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as CustomerAccount[];
+        cRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      const ctRows: CustomerTransaction[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("customer_credit_transactions").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as CustomerTransaction[];
+        ctRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      const sRows: Supplier[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("suppliers").select("*").eq("is_active", true).order("current_balance", { ascending: false }).range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as Supplier[];
+        sRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      const purchaseRows: Purchase[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("purchases").select("id,purchase_number,supplier_id,purchase_date,total_amount,paid_amount,due_amount,payment_status,due_date").is("deleted_at", null).order("purchase_date", { ascending: false }).range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as Purchase[];
+        purchaseRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      const supplierPaymentRows: SupplierPayment[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.from("supplier_payments").select("*").order("payment_date", { ascending: false }).range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as SupplierPayment[];
+        supplierPaymentRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
       setCustomers(cRows);
-      setCustomerTransactions((ct.data || []) as CustomerTransaction[]);
+      setCustomerTransactions(ctRows);
       setSuppliers(sRows);
-      setPurchases((p.data || []) as Purchase[]);
-      setSupplierPayments((sp.data || []) as SupplierPayment[]);
+      setPurchases(purchaseRows);
+      setSupplierPayments(supplierPaymentRows);
 
       if (!selectedCustomerId && cRows[0]) setSelectedCustomerId(cRows[0].id);
       if (!selectedSupplierId && sRows[0]) setSelectedSupplierId(sRows[0].id);
