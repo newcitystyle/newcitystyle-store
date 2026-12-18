@@ -3054,40 +3054,52 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       const safeProductRows =
   (productRows || []) as unknown as ProductRow[];
 
+      // Supabase REST returns at most 1,000 rows per request by default.
+      // The live catalogue now exceeds that limit, so fetch every active
+      // variant in stable ID-ordered pages. Without this, newer variants
+      // (including their barcodes) silently disappear from POS search.
+      const variantPageSize = 1000;
       let variantRows: ProductVariantRow[] = [];
 
-const { data: variantsData, error: variantsError } =
-  await supabase
-    .from("product_variants")
-    .select(
-      [
-        "id",
-        "product_id",
-        "variant_name",
-        "size",
-        "color",
-        "sku",
-        "barcode",
-        "purchase_price",
-        "selling_price",
-        "mrp",
-        "stock",
-        "reserved_stock",
-        "low_stock_limit",
-        "is_active",
-      ].join(",")
-    )
-    .eq("is_active", true);
+      for (let variantOffset = 0; ; variantOffset += variantPageSize) {
+        const { data: variantsData, error: variantsError } = await supabase
+          .from("product_variants")
+          .select(
+            [
+              "id",
+              "product_id",
+              "variant_name",
+              "size",
+              "color",
+              "sku",
+              "barcode",
+              "purchase_price",
+              "selling_price",
+              "mrp",
+              "stock",
+              "reserved_stock",
+              "low_stock_limit",
+              "is_active",
+            ].join(",")
+          )
+          .eq("is_active", true)
+          .order("id", { ascending: true })
+          .range(variantOffset, variantOffset + variantPageSize - 1);
 
-if (!variantsError) {
-  variantRows =
-    (variantsData || []) as unknown as ProductVariantRow[];
-} else {
-  console.info(
-    "Product variants are not available yet:",
-    variantsError.message
-  );
-}
+        if (variantsError) {
+          throw new Error(
+            `Unable to load all active POS variants (page starting at ${variantOffset}): ${variantsError.message}`
+          );
+        }
+
+        const pageRows =
+          (variantsData || []) as unknown as ProductVariantRow[];
+        variantRows.push(...pageRows);
+
+        if (pageRows.length < variantPageSize) {
+          break;
+        }
+      }
 
       // Profit safety: use the latest real purchase history as the primary
       // cost source. This also covers registered products that do not have
@@ -8135,15 +8147,20 @@ if (!variantsError) {
       const result =
         (data || {}) as unknown as CompleteSaleResult;
 
-      if (result.success === false) {
+      // Never show a successful bill notification unless the database RPC
+      // explicitly confirms the transaction and returns its saved identifiers.
+      if (
+        result.success !== true ||
+        !result.sale_id ||
+        !String(result.invoice_number || "").trim()
+      ) {
         throw new Error(
           result.message ||
-            "Unable to complete the sale."
+            "The database did not confirm this sale. No saved invoice number was returned."
         );
       }
 
-      const invoiceNumber =
-        result.invoice_number || "Invoice created";
+      const invoiceNumber = String(result.invoice_number).trim();
 
       if (splitPaymentActive && result.sale_id) {
         const { data: splitData, error: splitError } = await supabase.rpc(
