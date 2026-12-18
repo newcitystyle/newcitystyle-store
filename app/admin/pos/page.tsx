@@ -7156,6 +7156,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
   async function buildCanonicalInvoicePayload(
     sale: CompletedSale,
     sendWhatsApp: boolean,
+    whatsappMode: "text" | "document" = "document",
   ) {
     const digits = sale.customerPhone.replace(/\D/g, "");
     const recipientPhone =
@@ -7198,6 +7199,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     return {
       to: recipientPhone,
       sendWhatsApp,
+      whatsappMode,
       customerName:
         sale.customerName.trim() || "Customer",
       customerPhone: sale.customerPhone,
@@ -7334,7 +7336,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
 
     try {
       showNotice("Sending PDF invoice directly to WhatsApp...", "info");
-      await sendInvoiceMessageViaWhatsApp(sale);
+      await sendInvoiceMessageViaWhatsApp(sale, "document");
       showNotice("PDF invoice sent directly on WhatsApp.", "success");
     } catch (error) {
       console.info("WhatsApp PDF invoice was not sent:", error);
@@ -7400,7 +7402,8 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
   }
 
   async function sendInvoiceMessageViaWhatsApp(
-    sale: CompletedSale
+    sale: CompletedSale,
+    whatsappMode: "text" | "document" = "text",
   ) {
     const digits = sale.customerPhone.replace(/\D/g, "");
     const recipientPhone =
@@ -7428,6 +7431,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
           await buildCanonicalInvoicePayload(
             sale,
             true,
+            whatsappMode,
           ),
         ),
       },
@@ -7474,7 +7478,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
 
     try {
       showNotice("Sending bill message to WhatsApp...", "info");
-      await sendInvoiceMessageViaWhatsApp(sale);
+      await sendInvoiceMessageViaWhatsApp(sale, "text");
       showNotice("Bill message sent on WhatsApp.", "success");
     } catch (error) {
       console.info("WhatsApp text invoice was not sent:", error);
@@ -8748,7 +8752,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
 
           if (saleSnapshot.customerPhone.trim()) {
             try {
-              await sendInvoiceMessageViaWhatsApp(saleSnapshot);
+              await sendInvoiceMessageViaWhatsApp(saleSnapshot, "text");
             } catch (whatsappError) {
               console.error("Rush background WhatsApp failed:", whatsappError);
               backgroundWarnings.push("WhatsApp pending");
@@ -8788,7 +8792,8 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       if (saleSnapshot.customerPhone.trim()) {
         try {
           await sendInvoiceMessageViaWhatsApp(
-            saleSnapshot
+            saleSnapshot,
+            "text",
           );
         } catch (whatsappError) {
           console.error(
