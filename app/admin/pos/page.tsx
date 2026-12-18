@@ -7165,35 +7165,39 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     let freshInvoiceStudioSettings =
       invoiceStudioSettings;
 
-    try {
-      const { data, error } = await supabase
-        .from("ncs_invoice_settings")
-        .select("*")
-        .eq("id", "default")
-        .maybeSingle();
-
-      if (!error && data) {
-        freshInvoiceStudioSettings = {
-          ...POS_INVOICE_STUDIO_FALLBACK,
-          ...invoiceStudioSettings,
-          ...(data as Partial<PosInvoiceStudioSettings>),
-          thermal_width:
-            Number(data.thermal_width) === 58 ? 58 : 80,
-          copies: Math.min(
-            3,
-            Math.max(1, Number(data.copies || 1)),
-          ),
-        };
-
-        setInvoiceStudioSettings(
-          freshInvoiceStudioSettings,
+    // A WhatsApp text template only needs the sale snapshot. Do not wait
+    // for Invoice Studio settings before sending the automatic post-sale text.
+    if (!(sendWhatsApp && whatsappMode === "text")) {
+      try {
+        const { data, error } = await supabase
+          .from("ncs_invoice_settings")
+          .select("*")
+          .eq("id", "default")
+          .maybeSingle();
+  
+        if (!error && data) {
+          freshInvoiceStudioSettings = {
+            ...POS_INVOICE_STUDIO_FALLBACK,
+            ...invoiceStudioSettings,
+            ...(data as Partial<PosInvoiceStudioSettings>),
+            thermal_width:
+              Number(data.thermal_width) === 58 ? 58 : 80,
+            copies: Math.min(
+              3,
+              Math.max(1, Number(data.copies || 1)),
+            ),
+          };
+  
+          setInvoiceStudioSettings(
+            freshInvoiceStudioSettings,
+          );
+        }
+      } catch (error) {
+        console.info(
+          "Using already loaded Invoice Studio settings:",
+          error,
         );
       }
-    } catch (error) {
-      console.info(
-        "Using already loaded Invoice Studio settings:",
-        error,
-      );
     }
 
     return {
