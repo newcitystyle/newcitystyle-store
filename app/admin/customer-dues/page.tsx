@@ -2,15 +2,27 @@
 
 
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { supabase } from "@/lib/supabase";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+
+import { ncsOwnerCloudFetch } from "@/lib/ncs-owner-cloud-fetch";
+import { ncsReadWithOfflineSnapshot } from "@/lib/ncs-unified-offline-read"; // NCS_V270_UNIFIED_OFFLINE_READ
+
+
+
 
 
 
 type CreditAccount = {
 
   id: number;
+
+  __ncs_epoch_sale_id?: string;
+
+  __ncs_epoch_revision?: number;
+  __ncs_legacy_snapshot?: boolean;
 
   customer_id?: number | null;
 
@@ -223,6 +235,7 @@ function isOverdue(account: CreditAccount) {
 export default function CustomerDuesPage() {
 
   const [accounts, setAccounts] = useState<CreditAccount[]>([]);
+  const [snapshotLoadedV66, setSnapshotLoadedV66] = useState(false);
 
   const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
 
@@ -242,7 +255,7 @@ export default function CustomerDuesPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [filter, setFilter] = useState<AccountFilter>("all");
+  const [filter, setFilter] = useState<AccountFilter>("due");
 
 
 
@@ -261,6 +274,8 @@ export default function CustomerDuesPage() {
   const [paymentNotes, setPaymentNotes] = useState("");
 
   const [savingPayment, setSavingPayment] = useState(false);
+  const ncsV270CachedRef = useRef(false);
+  const collectionAttemptRef = useRef<{ fingerprint: string; requestId: string } | null>(null);
 
   const [whatsAppSendingAccountId, setWhatsAppSendingAccountId] =
 
@@ -287,73 +302,51 @@ export default function CustomerDuesPage() {
 
 
     try {
-
-      // Supabase caps each response at 1,000 rows. Page through every ledger table.
-
-      const accountData: Record<string, unknown>[] = [];
-
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("customer_credit_accounts").select("*").order("current_balance", { ascending: false }).range(offset, offset + 999);
-
-        if (error) throw error;
-
-        const batch = data || [];
-
-        accountData.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
-      }
-
-
-
-      const transactionData: Record<string, unknown>[] = [];
-
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("customer_credit_transactions").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
-
-        if (error) throw error;
-
-        const batch = data || [];
-
-        transactionData.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
-      }
-
-
-
-      const reminderData: Record<string, unknown>[] = [];
-
-      let reminderLoadError: string | null = null;
-
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("credit_reminder_logs").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
-
-        if (error) { reminderLoadError = error.message; break; }
-
-        const batch = data || [];
-
-        reminderData.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
-      }
-
-      if (reminderLoadError) console.warn("Reminder logs could not be loaded:", reminderLoadError);
-
-
-
-      setAccounts(accountData as unknown as CreditAccount[]);
-
-      setTransactions(transactionData as unknown as CreditTransaction[]);
-
-      setReminderLogs(reminderData as unknown as ReminderLog[]);
-
+      // Prefer the canonical V69 account read. Keep V272 as an authenticated
+      // compatibility fallback; neither endpoint creates or replays a credit bill.
+      const validLedger = (value: unknown): boolean => {
+        const x = value as {ok?:boolean;source?:string;accounts?:unknown;transactions?:unknown}|null;
+        return x?.ok===true && x.source==="SUPABASE_ACCOUNTS_V69" &&
+          Array.isArray(x.accounts) && Array.isArray(x.transactions);
+      };
+      const readLiveLedger = async (): Promise<Response> => {
+        // Each refresh gets a distinct GET key, avoiding V56's temporary failure
+        // memoization while preserving its authentication and write safeguards.
+        const nonce = Date.now().toString(36);
+        const paths = [
+          `/api/ncs-core-cloud/v1/admin/accounts-v69?kind=dues&_refresh=${nonce}`,
+          `/api/ncs-core-cloud/v1/admin/financial-read-v272?kind=dues&_refresh=${nonce}`,
+        ];
+        let last: Response | null = null;
+        for (const path of paths) {
+          try {
+            const response = await ncsOwnerCloudFetch(path, {
+              cache: "no-store", signal: AbortSignal.timeout(20000),
+            });
+            const body: unknown = await response.clone().json().catch(() => null);
+            if (response.ok && validLedger(body)) return response;
+            last = response;
+            // Do not turn an owner login failure into a cached financial snapshot.
+            if (response.status === 401 || response.status === 403) continue;
+          } catch (error) {
+            console.warn("NCS_V69_LEDGER_READ_RETRY", path, error);
+          }
+        }
+        return last ?? new Response(JSON.stringify({ok:false,error:"V69_LIVE_LEDGER_UNREACHABLE"}),
+          {status:503,headers:{"content-type":"application/json"}});
+      };
+      const snapshot = await ncsReadWithOfflineSnapshot("accounts:dues", readLiveLedger, validLedger);
+      ncsV270CachedRef.current = snapshot.mode === "offline_snapshot";
+      const response = snapshot.response;
+      setErrorMessage(snapshot.mode === "offline_snapshot" ? "OFFLINE SNAPSHOT — customer dues may be outdated. Payments require verified live data." : "");
+      const result = await response.json().catch(() => null) as {
+        ok?:boolean;source?:string;accounts?:CreditAccount[];transactions?:CreditTransaction[];reminder_logs?:ReminderLog[];
+      }|null;
+      if (!response.ok || result?.ok !== true || result.source !== "SUPABASE_ACCOUNTS_V69" || !Array.isArray(result.accounts) || !Array.isArray(result.transactions)) throw new Error("Customer balances could not be loaded.");
+      setSnapshotLoadedV66(true);
+      setAccounts(result.accounts);
+      setTransactions(Array.isArray(result.transactions) ? result.transactions : []);
+      setReminderLogs(Array.isArray(result.reminder_logs) ? result.reminder_logs : []);
     } catch (error) {
 
       console.error(error);
@@ -384,6 +377,18 @@ export default function CustomerDuesPage() {
 
     loadData();
 
+  }, [loadData]);
+
+  // A desktop left open overnight must not permanently display yesterday's dues.
+  useEffect(() => {
+    const reconnect = () => { if (navigator.onLine) void loadData(true); };
+    const visible = () => { if (document.visibilityState === "visible" && navigator.onLine) void loadData(true); };
+    window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, [loadData]);
 
 
@@ -444,11 +449,39 @@ export default function CustomerDuesPage() {
 
       return matchesSearch && matchesFilter;
 
-    });
+    }).sort((a, b) =>
+      toNumber(b.current_balance) - toNumber(a.current_balance) ||
+      (a.customer_name || "").localeCompare(b.customer_name || "", "en-IN")
+    );
 
   }, [accounts, filter, searchQuery]);
 
 
+
+  // Presentation grouping only: keep the original ledger records intact so that
+  // each payment still targets its own verified sale. Do not fabricate a ledger.
+  const groupedAccounts = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string; phone: string; accounts: CreditAccount[]; total: number }>();
+    filteredAccounts.forEach((account) => {
+      const digits = (account.customer_phone || "").replace(/\D/g, "");
+      const phone = digits.length >= 10 ? digits.slice(-10) : "";
+      const originalName = (account.customer_name || "").replace(/\s+•\s+.*$/, "").trim();
+      // Never coalesce different customers just because both lack a phone.
+      // Prefer a verified phone; if absent, group records only by explicit customer ID.
+      // Never combine separate customers merely because their names match.
+      const customerId = String(account.customer_id ?? "").trim();
+      const key = phone ? `phone:${phone}` : customerId ? `customer:${customerId}` : `record:${account.id}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = { key, label: originalName || "Unnamed Customer", phone, accounts: [], total: 0 };
+        groups.set(key, group);
+      }
+      group.accounts.push(account);
+      group.total += Math.max(0, toNumber(account.current_balance));
+      if (account.__ncs_legacy_snapshot && originalName) group.label = originalName;
+    });
+    return [...groups.values()].sort((a,b) => b.total-a.total || a.label.localeCompare(b.label, "en-IN"));
+  }, [filteredAccounts]);
 
   const statistics = useMemo(() => {
 
@@ -479,6 +512,8 @@ export default function CustomerDuesPage() {
       0,
 
     );
+    const legacyOpening = accounts.filter(a=>a.__ncs_legacy_snapshot).reduce((s,a)=>s+toNumber(a.current_balance),0);
+    const verifiedEpoch = accounts.filter(a=>Boolean(a.__ncs_epoch_sale_id)).reduce((s,a)=>s+toNumber(a.current_balance),0);
 
 
 
@@ -491,6 +526,8 @@ export default function CustomerDuesPage() {
       totalCreditPaid,
 
       totalBalance,
+      legacyOpening,
+      verifiedEpoch,
 
       overdue: accounts.filter(isOverdue).length,
 
@@ -577,11 +614,11 @@ export default function CustomerDuesPage() {
 
     const currentBalance = toNumber(paymentAccount.current_balance);
 
-    const amount = Math.round(Math.max(0, paymentAmount) * 100) / 100;
+    const amount = paymentAmount;
 
 
 
-    if (amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount*100-Math.round(amount*100))>0.00001) {
 
       setNotice("Enter a valid payment amount.");
 
@@ -635,65 +672,52 @@ export default function CustomerDuesPage() {
 
 
 
+    if (ncsV270CachedRef.current) { setErrorMessage("OFFLINE SNAPSHOT: payment cannot be recorded without verified live balances."); return; }
     setSavingPayment(true);
 
 
 
     try {
 
-      const { data, error } = await supabase.rpc(
-
-        "receive_customer_credit_payment",
-
-        {
-
-          p_credit_account_id: paymentAccount.id,
-
-          p_amount: amount,
-
-          p_payment_method: paymentMethod,
-
-          p_reference_number: referenceNumber.trim() || null,
-
-          p_notes: paymentNotes.trim() || null,
-
-        },
-
-      );
-
-
-
-      if (error) throw error;
-
-
-
-      const result = (data || {}) as {
-
-        success?: boolean;
-
-        balance_after?: number;
-
-        fully_settled?: boolean;
-
-        message?: string;
-
-      };
-
-
-
-      if (result.success === false) {
-
-        throw new Error(result.message || "Unable to save customer payment.");
-
+      if (!["cash", "upi", "card"].includes(paymentMethod)) {
+        throw new Error("This online ledger supports Cash, UPI or Card receipts only.");
       }
+      const isLegacy = true;
+      const pendingKey = `ncs-v69-customer-pending-${paymentAccount.id}`;
+      const detail = JSON.stringify([amount.toFixed(2),paymentMethod,referenceNumber.trim(),paymentNotes.trim()]);
+      let saved: {requestId:string; expectedDue:string; detail:string}|null = null;
+      try { saved = JSON.parse(sessionStorage.getItem(pendingKey)||"null"); } catch { throw new Error("Pending receipt could not be read. Keep this browser open."); }
+      if(saved && saved.detail!==detail) throw new Error("Retry the pending payment with its original details before changing it.");
+      if(!saved){saved={requestId:crypto.randomUUID(),expectedDue:currentBalance.toFixed(2),detail};sessionStorage.setItem(pendingKey,JSON.stringify(saved));}
+      const response = await ncsOwnerCloudFetch("/api/ncs-core-cloud/v1/admin/accounts-v69", {
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({kind:"customer",accountId:paymentAccount.id,requestId:saved.requestId,
+          expectedDue:saved.expectedDue,phone:paymentAccount.customer_phone||"",amount:amount.toFixed(2),
+          method:paymentMethod,reference:referenceNumber.trim(),notes:paymentNotes.trim()}),signal:AbortSignal.timeout(20000),
+      });
+      const result = await response.json().catch(() => null) as {
+        ok?: boolean; due?: number; error?: string; status?: string; duplicate?: boolean;
+      } | null;
+      if (!response.ok || result?.ok !== true || (isLegacy && result.status !== "verified")) {
+        if(response.status===409 && result?.error==='DUE_CHANGED_REFRESH'){
+          setShowPaymentModal(false);
+      try { sessionStorage.removeItem(pendingKey); } catch {}setShowPaymentModal(false);await loadData(true);
+        }
+        throw new Error(result?.error || `CLOUD_COLLECTION_${response.status}`);
+      }
+      // A retried, previously confirmed request must not send a second WhatsApp.
+      const alreadyProcessed = isLegacy && result.duplicate === true;
 
-
+      collectionAttemptRef.current = null;
+      setShowPaymentModal(false);
+      try { sessionStorage.removeItem(pendingKey); } catch {}
+      try { localStorage.setItem("ncs_cloud_sale_posted_local_v1",String(Date.now())); } catch {}
 
       const remainingDue = Math.max(
 
         0,
 
-        toNumber(result.balance_after, currentBalance - amount),
+        toNumber(result.due, currentBalance - amount),
 
       );
 
@@ -713,7 +737,7 @@ export default function CustomerDuesPage() {
 
 
 
-      if (recipientPhone.length >= 10 && recipientPhone.length <= 15) {
+      if (!alreadyProcessed && recipientPhone.length >= 10 && recipientPhone.length <= 15) {
 
         try {
 
@@ -817,11 +841,10 @@ export default function CustomerDuesPage() {
 
         }
 
+      } else if (alreadyProcessed) {
+        whatsAppConfirmationError = "receipt was already saved; duplicate WhatsApp skipped";
       } else {
-
-        whatsAppConfirmationError =
-
-          "customer phone number is missing or invalid";
+        whatsAppConfirmationError = "customer phone number is missing or invalid";
 
       }
 
@@ -839,7 +862,7 @@ export default function CustomerDuesPage() {
 
 
 
-      const paymentSavedMessage = result.fully_settled
+      const paymentSavedMessage = remainingDue <= 0.005
 
         ? "Customer due fully settled successfully."
 
@@ -917,25 +940,15 @@ export default function CustomerDuesPage() {
 
   async function toggleBlocked(account: CreditAccount) {
 
+    if (account.__ncs_epoch_sale_id) {
+      setNotice("Customer blocking needs a reconciled credit account; bill collection is available online.");
+      return;
+    }
+
     try {
 
-      const { error } = await supabase
-
-        .from("customer_credit_accounts")
-
-        .update({
-
-          is_blocked: account.is_blocked !== true,
-
-          updated_at: new Date().toISOString(),
-
-        })
-
-        .eq("id", account.id);
-
-
-
-      if (error) throw error;
+      const response=await ncsOwnerCloudFetch("/api/ncs-core-cloud/v1/admin/accounts-v69",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({accountId:account.id,blocked:account.is_blocked!==true})});
+      const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Account could not be updated.");
 
 
 
@@ -1123,44 +1136,8 @@ export default function CustomerDuesPage() {
 
 
 
-      const { error: logError } = await supabase
-
-        .from("credit_reminder_logs")
-
-        .insert({
-
-          credit_account_id: account.id,
-
-          customer_id: account.customer_id || null,
-
-          customer_name:
-
-            account.customer_name || "Customer",
-
-          customer_phone:
-
-            account.customer_phone || null,
-
-          outstanding_balance: balance,
-
-          due_date: account.next_due_date || null,
-
-          reminder_type: "WHATSAPP_TEMPLATE",
-
-          reminder_status: "SENT",
-
-          message_text: reminderMessage,
-
-          sent_by: "WEBSITE_ADMIN",
-
-          sent_at: sentAt,
-
-          created_at: sentAt,
-
-        });
-
-
-
+      const logResponse=await ncsOwnerCloudFetch("/api/ncs-core-cloud/v1/admin/accounts-v69",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"reminderLog",accountId:account.id,requestId:crypto.randomUUID(),balance:balance.toFixed(2),message:reminderMessage})});
+      const logError=logResponse.ok?null:{message:"Reminder log was not saved"};
       if (logError) {
 
         console.info(
@@ -1225,6 +1202,8 @@ export default function CustomerDuesPage() {
 
     <main className="customerDuesPage">
 
+      <p><a href="/admin/sales-history">Open recovered Sales History for new Supabase bill amounts →</a></p>
+
       <section className="pageHeader">
 
         <div>
@@ -1269,13 +1248,15 @@ export default function CustomerDuesPage() {
 
 
 
-      <section className="statsGrid">
+
+
+      {snapshotLoadedV66 && (<section className="statsGrid">
 
         <article>
 
-          <span>Credit Customers</span>
+          <span>Unique Customers</span>
 
-          <strong>{statistics.customers}</strong>
+          <strong>{groupedAccounts.length}</strong>
 
         </article>
 
@@ -1301,15 +1282,14 @@ export default function CustomerDuesPage() {
 
 
 
-        <article>
-
-          <span>Current Customer Due</span>
-
-          <strong>{formatCurrency(statistics.totalBalance)}</strong>
-
+        <article style={{gridColumn:"span 2",background:"linear-gradient(115deg,#061d4e,#164584)",color:"#fff",border:"2px solid #cba94e"}}>
+          <span style={{color:"#f7d97d",fontWeight:900}}>CURRENT CUSTOMER DUES</span>
+          <strong style={{fontSize:"clamp(26px,3vw,38px)",color:"#fff"}}>{formatCurrency(statistics.totalBalance)}</strong>
+          <small style={{display:"block",opacity:.8,marginTop:6}}>
+            Confirmed Billing opening + new payments
+          </small>
+          <small style={{display:"block",opacity:.8}}>{ncsV270CachedRef.current ? "Offline snapshot — not live" : "Live Supabase V69 balance"}</small>
         </article>
-
-
 
         <article>
 
@@ -1329,7 +1309,7 @@ export default function CustomerDuesPage() {
 
         </article>
 
-      </section>
+      </section>)}
 
 
 
@@ -1397,7 +1377,7 @@ export default function CustomerDuesPage() {
 
           <div className="emptyState">
 
-            <h2>No customer credit accounts</h2>
+            <h2>{errorMessage ? "Saved customer records unavailable" : "No matching saved credit accounts"}</h2>
 
             <p>Credit sales from POS will appear here.</p>
 
@@ -1407,7 +1387,28 @@ export default function CustomerDuesPage() {
 
           <div className="accountList">
 
-            {filteredAccounts.map((account) => {
+            {groupedAccounts.map((group) => (
+              <section key={group.key} className="ncsDueCustomerGroup" style={{border:"1px solid #d5deee", borderRadius:16, padding:12, background:"#fff"}}>
+                <header style={{display:"flex", justifyContent:"space-between", gap:12, alignItems:"center", marginBottom:12, flexWrap:"wrap"}}>
+                  <div style={{minWidth:200}}>
+                    <strong style={{fontSize:21,color:"#09285c"}}>{group.label}</strong>
+                    <div style={{fontSize:13,opacity:0.75,marginTop:4}}>{group.phone || "Phone not available"}</div>
+                    <div style={{fontSize:12,marginTop:6,color:"#234b82",fontWeight:700}}>
+                      {group.accounts.length} credit {group.accounts.length === 1 ? "entry" : "entries"} · One customer ledger
+                    </div>
+                  </div>
+                  <div style={{textAlign:"right",padding:"10px 14px",borderRadius:12,background:"#fff4f2"}}>
+                    <small style={{display:"block",opacity:0.75}}>COMBINED CUSTOMER DUE</small>
+                    <strong style={{color:"#b42318",fontSize:26}}>{formatCurrency(group.total)}</strong>
+                    <small style={{display:"block",opacity:0.7}}>Reconciliation pending</small>
+                  </div>
+                </header>
+                <details className="ncsCustomerLedgerDetails" style={{border:"1px solid #dce6ef",borderRadius:13,padding:10,background:"#f8fafc"}}>
+                  <summary style={{cursor:"pointer",fontWeight:800,color:"#0A2E73",padding:"8px 4px",listStyle:"none",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                    <span>VIEW COMPLETE LEDGER</span><span>{group.accounts.length} credit {group.accounts.length === 1 ? "entry" : "entries"} &#9662;</span>
+                  </summary>
+                <div style={{display:"grid",gap:10,marginTop:10}}>
+                {group.accounts.map((account) => {
 
               const balance = toNumber(account.current_balance);
 
@@ -1657,7 +1658,7 @@ export default function CustomerDuesPage() {
 
                             ? "Sending..."
 
-                            : "WhatsApp Due Reminder"}
+                            : "Send Reminder"}
 
                         </button>
 
@@ -1673,7 +1674,7 @@ export default function CustomerDuesPage() {
 
                         >
 
-                          Receive Payment
+                          Record Payment
 
                         </button>
 
@@ -1701,7 +1702,11 @@ export default function CustomerDuesPage() {
 
               );
 
-            })}
+                })}
+                </div>
+                </details>
+              </section>
+            ))}
 
           </div>
 
@@ -1905,7 +1910,7 @@ export default function CustomerDuesPage() {
 
                     ? "Sending..."
 
-                    : "Send WhatsApp Due Reminder"}
+                    : "Send Send Reminder"}
 
                 </button>
 
@@ -1919,7 +1924,7 @@ export default function CustomerDuesPage() {
 
                 >
 
-                  Receive Payment
+                  Record Payment
 
                 </button>
 
@@ -2079,9 +2084,9 @@ export default function CustomerDuesPage() {
 
                 <option value="card">Card</option>
 
-                <option value="bank">Bank Transfer</option>
+                <option value="bank" disabled>Bank Transfer — not yet connected to cloud ledger</option>
 
-                <option value="other">Other</option>
+                <option value="other" disabled>Other — not yet connected to cloud ledger</option>
 
               </select>
 
