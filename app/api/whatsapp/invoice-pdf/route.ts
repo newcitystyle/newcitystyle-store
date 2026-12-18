@@ -18,6 +18,7 @@ type InvoiceItem = {
 type InvoiceRequest = {
   to?: string;
   sendWhatsApp?: boolean;
+  whatsappMode?: "text" | "document" | string;
   customerName?: string;
   customerPhone?: string;
   saleId?: string;
@@ -1944,7 +1945,7 @@ async function sendInvoiceTemplate({
   paidAmount: number;
   dueAmount: number;
   paymentMethod: string;
-  mediaId: string;
+  mediaId?: string;
   fileName: string;
   accessToken: string;
   phoneNumberId: string;
@@ -1963,18 +1964,18 @@ async function sendInvoiceTemplate({
         code: templateLanguage,
       },
       components: [
-        {
-          type: "header",
-          parameters: [
-            {
-              type: "document",
-              document: {
-                id: mediaId,
-                filename: fileName,
-              },
-            },
-          ],
-        },
+        ...(mediaId
+          ? [{
+              type: "header",
+              parameters: [{
+                type: "document",
+                document: {
+                  id: mediaId,
+                  filename: fileName,
+                },
+              }],
+            }]
+          : []),
         {
           type: "body",
           parameters: [
@@ -2253,13 +2254,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const uploadResult = await uploadPdfToWhatsApp({
-      pdfBytes: invoice.pdfBytes,
-      fileName: invoice.fileName,
-      accessToken,
-      phoneNumberId,
-      apiVersion,
-    });
+    const whatsappMode =
+      body.whatsappMode === "text" ? "text" : "document";
+    const uploadResult =
+      whatsappMode === "document"
+        ? await uploadPdfToWhatsApp({
+            pdfBytes: invoice.pdfBytes,
+            fileName: invoice.fileName,
+            accessToken,
+            phoneNumberId,
+            apiVersion,
+          })
+        : { success: true as const, mediaId: undefined };
 
     if (!uploadResult.success) {
       return NextResponse.json(
@@ -2318,14 +2324,17 @@ export async function POST(request: NextRequest) {
          * offline-sync caller, while the actual approved delivery is the
          * message-only TEXT template.
          */
-        whatsappPdfSent: true,
+        whatsappPdfSent: whatsappMode === "document",
         whatsappTextSent: true,
         message:
           "NEW CITY STYLE invoice PDF sent to WhatsApp successfully.",
         billNumber: invoice.billNumber,
         fileName: invoice.fileName,
         recipientPhone,
-        messageMode: "DOCUMENT_TEMPLATE",
+        messageMode:
+          whatsappMode === "text"
+            ? "TEXT_TEMPLATE"
+            : "DOCUMENT_TEMPLATE",
         whatsappMessageId: sendResult.messageId,
         messageStatus: sendResult.messageStatus,
         recipientWhatsAppId:
