@@ -7448,6 +7448,10 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       stage?: string;
       whatsappMessageId?: string | null;
       metaErrorCode?: number | null;
+      metaErrorSubcode?: number | null;
+      metaErrorType?: string | null;
+      errorUserTitle?: string | null;
+      errorUserMessage?: string | null;
       errorDetails?: string | null;
     };
 
@@ -7459,12 +7463,19 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
         ? ` (${result.stage})`
         : "";
 
-      const detailMessage = result.errorDetails
-        ? ` - ${result.errorDetails}`
+      const metaCodeMessage = result.metaErrorCode
+        ? ` [Meta code: ${result.metaErrorCode}${result.metaErrorSubcode ? `/${result.metaErrorSubcode}` : ""}]`
         : "";
 
+      const userMessage = result.errorUserMessage || result.errorUserTitle;
+      const detailMessage = [userMessage, result.errorDetails]
+        .filter(Boolean)
+        .join(" — ");
+
+      const detailSuffix = detailMessage ? ` - ${detailMessage}` : "";
+
       throw new Error(
-        `${result.error || "WhatsApp bill message could not be sent."}${stageMessage}${detailMessage}`,
+        `${result.error || "WhatsApp bill message could not be sent."}${stageMessage}${metaCodeMessage}${detailSuffix}`,
       );
     }
 
