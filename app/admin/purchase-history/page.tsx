@@ -198,6 +198,8 @@ export default function PurchaseHistoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const PURCHASES_PER_PAGE = 25;
 
   const [selectedPurchase, setSelectedPurchase] =
     useState<PurchaseRow | null>(null);
@@ -294,22 +296,36 @@ export default function PurchaseHistoryPage() {
     setErrorMessage("");
 
     try {
-      const { data: purchaseData, error: purchaseError } = await supabase
-        .from("purchases")
-        .select("*")
-        .is("deleted_at", null)
-        .neq("purchase_status", "deleted")
-        .order("purchase_date", { ascending: false })
-        .order("created_at", { ascending: false });
+      // Supabase returns at most 1,000 rows per request by default.
+      // Read every page so older purchases and their items remain editable.
+      const purchaseData: Record<string, unknown>[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase
+          .from("purchases")
+          .select("*")
+          .is("deleted_at", null)
+          .neq("purchase_status", "deleted")
+          .order("purchase_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        const batch = data || [];
+        purchaseData.push(...(batch as Record<string, unknown>[]));
+        if (batch.length < 1000) break;
+      }
 
-      if (purchaseError) throw purchaseError;
-
-      const { data: itemData, error: itemError } = await supabase
-        .from("purchase_items")
-        .select("*")
-        .order("created_at", { ascending: true });
-
-      if (itemError) throw itemError;
+      const itemData: Record<string, unknown>[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase
+          .from("purchase_items")
+          .select("*")
+          .order("created_at", { ascending: true })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        const batch = data || [];
+        itemData.push(...(batch as Record<string, unknown>[]));
+        if (batch.length < 1000) break;
+      }
 
       const rawPurchaseRows = (
         (purchaseData || []) as unknown as PurchaseRow[]
@@ -453,6 +469,20 @@ export default function PurchaseHistoryPage() {
       return matchesSearch && matchesStatus && matchesDate;
     });
   }, [dateFilter, itemsByPurchase, purchases, searchQuery, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPurchases.length / PURCHASES_PER_PAGE));
+  const paginatedPurchases = useMemo(() => {
+    const start = (currentPage - 1) * PURCHASES_PER_PAGE;
+    return filteredPurchases.slice(start, start + PURCHASES_PER_PAGE);
+  }, [currentPage, filteredPurchases]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, dateFilter]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   const statistics = useMemo(() => {
     const totalPurchase = purchases.reduce(
@@ -1679,7 +1709,7 @@ window.setTimeout(() => setNotice(""), 4500);
           </div>
         ) : (
           <div className="purchaseList">
-            {filteredPurchases.map((purchase) => {
+            {paginatedPurchases.map((purchase) => {
               const purchaseItems = itemsByPurchase[purchase.id] || [];
               const status = getPaymentStatus(purchase);
               const due = toNumber(purchase.due_amount);
@@ -1809,6 +1839,18 @@ window.setTimeout(() => setNotice(""), 4500);
                 </article>
               );
             })}
+          </div>
+        )}
+        {!loading && filteredPurchases.length > 0 && (
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",padding:"16px 4px"}}>
+            <span style={{fontSize:13,color:"#64748b"}}>
+              Showing {(currentPage - 1) * PURCHASES_PER_PAGE + 1}–{Math.min(currentPage * PURCHASES_PER_PAGE, filteredPurchases.length)} of {filteredPurchases.length} purchases
+            </span>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <button type="button" disabled={currentPage <= 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}>Previous</button>
+              <span style={{fontSize:13,fontWeight:600}}>Page {currentPage} of {totalPages}</span>
+              <button type="button" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}>Next</button>
+            </div>
           </div>
         )}
       </section>
