@@ -8797,7 +8797,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
         try {
           await sendInvoiceMessageViaWhatsApp(
             saleSnapshot,
-            "text",
+            "document",
           );
         } catch (whatsappError) {
           console.error(
