@@ -70,6 +70,7 @@ type PosPurchaseCostRow = {
   product_id?: number | string | null;
   variant_id?: number | string | null;
   purchase_price?: number | string | null;
+  mrp?: number | string | null;
   created_at?: string | null;
 };
 
@@ -92,6 +93,10 @@ type PosProduct = {
   taxPercent: number;
   purchasePrice?: number;
   purchasePriceKnown?: boolean;
+  /** Purchase cost keyed by the exact physical tag MRP for this variant. */
+  purchasePriceByMrp?: Record<string, number>;
+  /** True when this variant has different purchase costs for different tag MRPs. */
+  purchaseCostVariesByMrp?: boolean;
   isQuickItem?: boolean;
   quickPurchasePrice?: number;
   quickSaveAsProduct?: boolean;
@@ -540,6 +545,36 @@ function toNumber(
   return Number.isFinite(parsedValue)
     ? parsedValue
     : fallback;
+}
+
+type PosPurchaseCostResolution = {
+  purchasePrice: number;
+  purchasePriceKnown: boolean;
+};
+
+function resolvePosPurchaseCost(product: PosProduct, mrp: number): PosPurchaseCostResolution {
+  const mrpKey = Math.max(0, toNumber(mrp)).toFixed(2);
+  const exactMrpCost = Math.max(
+    0,
+    toNumber(product.purchasePriceByMrp?.[mrpKey]),
+  );
+
+  if (exactMrpCost > 0) {
+    return { purchasePrice: exactMrpCost, purchasePriceKnown: true };
+  }
+
+  // If this variant has multiple MRP/cost combinations, never compare an
+  // unrecognised manual MRP against another MRP's cost. Unknown is safer than
+  // a fabricated cost comparison and prevents false loss alerts.
+  if (product.purchaseCostVariesByMrp) {
+    return { purchasePrice: 0, purchasePriceKnown: false };
+  }
+
+  const fallbackCost = Math.max(0, toNumber(product.purchasePrice));
+  return {
+    purchasePrice: fallbackCost,
+    purchasePriceKnown: product.purchasePriceKnown === true && fallbackCost > 0,
+  };
 }
 
 function getProductName(product: ProductRow) {
@@ -3101,61 +3136,88 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
         }
       }
 
-      // Profit safety: use the latest real purchase history as the primary
-      // cost source. This also covers registered products that do not have
-      // a product_variants row, which previously appeared in Sales but were
-      // silently excluded from Bill Profit.
+      // Purchase cost belongs to the exact variant AND physical tag MRP.
+      // One barcode/size can contain pieces with different MRPs and costs.
       const latestPurchaseCostByProductId = new Map<number, number>();
       const latestPurchaseCostByVariantId = new Map<number, number>();
+      const purchaseCostByVariantAndMrp = new Map<number, Map<string, number>>();
 
       const productIdsForCostLookup = safeProductRows
         .map((product) => Number(product.id))
         .filter((productId) => Number.isFinite(productId) && productId > 0);
 
       if (productIdsForCostLookup.length > 0) {
-        const { data: purchaseCostData, error: purchaseCostError } =
-          await supabase
-            .from("purchase_items")
-            .select("product_id,variant_id,purchase_price,created_at")
-            .in("product_id", productIdsForCostLookup)
-            .order("created_at", { ascending: false });
+        const purchaseCostRows: PosPurchaseCostRow[] = [];
+        const purchaseCostPageSize = 1000;
 
-        if (!purchaseCostError) {
-          const purchaseCostRows =
-            (purchaseCostData || []) as unknown as PosPurchaseCostRow[];
+        // purchase_items exceeds Supabase's default 1,000-row REST cap.
+        // Load every cost row in a stable newest-first order.
+        for (
+          let purchaseCostOffset = 0;
+          ;
+          purchaseCostOffset += purchaseCostPageSize
+        ) {
+          const { data: purchaseCostPage, error: purchaseCostError } =
+            await supabase
+              .from("purchase_items")
+              .select("id,product_id,variant_id,purchase_price,mrp,created_at")
+              .in("product_id", productIdsForCostLookup)
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: false })
+              .range(
+                purchaseCostOffset,
+                purchaseCostOffset + purchaseCostPageSize - 1,
+              );
 
-          purchaseCostRows.forEach((row) => {
-            const productId = Number(row.product_id);
-            const variantId = Number(row.variant_id);
-            const purchasePrice = Math.max(0, toNumber(row.purchase_price));
+          if (purchaseCostError) {
+            console.info(
+              "Latest purchase cost lookup unavailable; using variant cost fallback:",
+              purchaseCostError.message,
+            );
+            purchaseCostRows.length = 0;
+            break;
+          }
 
-            if (purchasePrice <= 0) {
-              return;
-            }
+          const pageRows =
+            (purchaseCostPage || []) as unknown as PosPurchaseCostRow[];
+          purchaseCostRows.push(...pageRows);
+          if (pageRows.length < purchaseCostPageSize) break;
+        }
 
-            // Rows are newest-first, so the first valid cost wins.
-            if (
-              Number.isFinite(variantId) &&
-              variantId > 0 &&
-              !latestPurchaseCostByVariantId.has(variantId)
-            ) {
+        purchaseCostRows.forEach((row) => {
+          const productId = Number(row.product_id);
+          const variantId = Number(row.variant_id);
+          const purchasePrice = Math.max(0, toNumber(row.purchase_price));
+          const mrp = Math.max(0, toNumber(row.mrp));
+
+          if (purchasePrice <= 0) return;
+
+          if (Number.isFinite(variantId) && variantId > 0) {
+            if (!latestPurchaseCostByVariantId.has(variantId)) {
               latestPurchaseCostByVariantId.set(variantId, purchasePrice);
             }
 
-            if (
-              Number.isFinite(productId) &&
-              productId > 0 &&
-              !latestPurchaseCostByProductId.has(productId)
-            ) {
-              latestPurchaseCostByProductId.set(productId, purchasePrice);
+            if (mrp > 0) {
+              const costsByMrp =
+                purchaseCostByVariantAndMrp.get(variantId) ||
+                new Map<string, number>();
+              const mrpKey = mrp.toFixed(2);
+              if (!costsByMrp.has(mrpKey)) {
+                costsByMrp.set(mrpKey, purchasePrice);
+              }
+              purchaseCostByVariantAndMrp.set(variantId, costsByMrp);
             }
-          });
-        } else {
-          console.info(
-            "Latest purchase cost lookup unavailable; using variant cost fallback:",
-            purchaseCostError.message
-          );
-        }
+          }
+
+          // Product-level costs are only a fallback for products with no variants.
+          if (
+            Number.isFinite(productId) &&
+            productId > 0 &&
+            !latestPurchaseCostByProductId.has(productId)
+          ) {
+            latestPurchaseCostByProductId.set(productId, purchasePrice);
+          }
+        });
       }
 
       const variantsByProductId = new Map<
@@ -3247,14 +3309,49 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
                 "",
               size: variant.size?.trim() || "",
               color: variant.color?.trim() || "",
-              purchasePrice:
-                latestPurchaseCostByVariantId.get(Number(variant.id)) ||
-                latestPurchaseCostByProductId.get(productId) ||
-                Math.max(0, toNumber(variant.purchase_price)),
-              purchasePriceKnown:
-                (latestPurchaseCostByVariantId.get(Number(variant.id)) ||
-                  latestPurchaseCostByProductId.get(productId) ||
-                  Math.max(0, toNumber(variant.purchase_price))) > 0,
+              purchasePrice: (() => {
+                const costsByMrp =
+                  purchaseCostByVariantAndMrp.get(Number(variant.id)) ||
+                  new Map<string, number>();
+                const exactMrpCost = costsByMrp.get(localMrp.toFixed(2)) || 0;
+                const distinctCosts = new Set(
+                  Array.from(costsByMrp.values()).map((value) =>
+                    Number(value).toFixed(2),
+                  ),
+                );
+                const fallbackCost =
+                  latestPurchaseCostByVariantId.get(Number(variant.id)) ||
+                  Math.max(0, toNumber(variant.purchase_price));
+                return exactMrpCost || (distinctCosts.size > 1 ? 0 : fallbackCost);
+              })(),
+              purchasePriceKnown: (() => {
+                const costsByMrp =
+                  purchaseCostByVariantAndMrp.get(Number(variant.id)) ||
+                  new Map<string, number>();
+                const exactMrpCost = costsByMrp.get(localMrp.toFixed(2)) || 0;
+                const distinctCosts = new Set(
+                  Array.from(costsByMrp.values()).map((value) =>
+                    Number(value).toFixed(2),
+                  ),
+                );
+                const fallbackCost =
+                  latestPurchaseCostByVariantId.get(Number(variant.id)) ||
+                  Math.max(0, toNumber(variant.purchase_price));
+                return exactMrpCost > 0 ||
+                  (distinctCosts.size <= 1 && fallbackCost > 0);
+              })(),
+              purchasePriceByMrp: Object.fromEntries(
+                purchaseCostByVariantAndMrp.get(Number(variant.id)) ||
+                  new Map<string, number>(),
+              ),
+              purchaseCostVariesByMrp: new Set(
+                Array.from(
+                  (
+                    purchaseCostByVariantAndMrp.get(Number(variant.id)) ||
+                    new Map<string, number>()
+                  ).values(),
+                ).map((value) => Number(value).toFixed(2)),
+              ).size > 1,
             });
           });
 
@@ -4940,6 +5037,8 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     const designOfflineMrp =
       Math.max(0, toNumber(choice.mrp)) || Math.max(0, toNumber(product.mrp));
 
+    const purchaseCost = resolvePosPurchaseCost(product, designOfflineMrp);
+
     setDesignPickerProduct(null);
     addProductDirectlyToCart({
       ...product,
@@ -4947,6 +5046,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       imageUrl: choice.imageUrl || product.imageUrl,
       price: designOfflineMrp,
       mrp: designOfflineMrp,
+      ...purchaseCost,
       designUnitId: choice.designUnitId,
       designName: choice.designName,
       designImageUrl: choice.imageUrl,
@@ -4990,17 +5090,17 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       return;
     }
 
+    const purchaseCost = resolvePosPurchaseCost(product, offlineMrp);
+
     setDesignPickerProduct(null);
 
     addProductDirectlyToCart({
       ...product,
-      // Same common barcode can have different physical pieces with different
-      // printed MRPs. Keep each entered MRP as a separate bill row.
-      // Example: ₹749 + ₹639 => two rows.
-      // Scanning ₹749 again => quantity increases only on the ₹749 row.
-      key: `${product.key}-offline-mrp-${offlineMrp.toFixed(2)}`,
+      // Keep each physical tag MRP with its matching purchase cost.
+      key: `${product.key}-offline-mrp-${offlineMrp.toFixed(2)}-cost-${purchaseCost.purchasePrice.toFixed(2)}`,
       price: offlineMrp,
       mrp: offlineMrp,
+      ...purchaseCost,
       designUnitId: null,
       designName: undefined,
       designImageUrl: undefined,
@@ -6369,15 +6469,16 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       return false;
     }
 
-    // Keep different physical tag MRPs as separate bill rows even when the
-    // product, barcode, size and colour are the same.
-    const mrpKey = `${product.key}-tag-mrp-${tagMrp}`;
+    // Keep different physical tag MRPs and their exact purchase costs separate.
+    const purchaseCost = resolvePosPurchaseCost(product, tagMrp);
+    const mrpKey = `${product.key}-tag-mrp-${tagMrp}-cost-${purchaseCost.purchasePrice.toFixed(2)}`;
 
     addProductDirectlyToCart({
       ...product,
       key: mrpKey,
       price: tagMrp,
       mrp: tagMrp,
+      ...purchaseCost,
       designUnitId: null,
       designName: undefined,
       designImageUrl: undefined,
