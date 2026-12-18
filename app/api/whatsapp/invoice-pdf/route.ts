@@ -2166,9 +2166,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const invoice = await createInvoicePdf(body);
+    const whatsappMode =
+      body.whatsappMode === "text" ? "text" : "document";
+
+    // Automatic POS billing sends an approved text template. Do not build a
+    // PDF (or fetch QR images) for that path: PDF generation is only needed
+    // for PDF downloads and explicit document-invoice sends.
+    const invoiceDetails = {
+      customerName: text(body.customerName, "Customer"),
+      customerPhone: text(body.customerPhone || body.to, "-"),
+      billNumber: text(body.billNumber, "NCS-INVOICE"),
+      billAmount: amount(body.billAmount),
+      paidAmount: amount(body.paidAmount),
+      dueAmount: amount(
+        body.dueAmount,
+        Math.max(0, amount(body.billAmount) - amount(body.paidAmount)),
+      ),
+      paymentMethod: text(body.paymentMethod, "Cash"),
+    };
+
+    const invoice =
+      !body.sendWhatsApp || whatsappMode === "document"
+        ? await createInvoicePdf(body)
+        : null;
 
     if (!body.sendWhatsApp) {
+      if (!invoice) {
+        throw new Error("Invoice PDF generation did not return a document.");
+      }
+
       return new NextResponse(invoice.pdfBytes, {
         status: 200,
         headers: {
@@ -2254,13 +2280,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const whatsappMode =
-      body.whatsappMode === "text" ? "text" : "document";
+    const invoiceFileName =
+      invoice?.fileName || `${safeFileName(invoiceDetails.billNumber)}.pdf`;
     const uploadResult =
       whatsappMode === "document"
         ? await uploadPdfToWhatsApp({
-            pdfBytes: invoice.pdfBytes,
-            fileName: invoice.fileName,
+            pdfBytes: invoice!.pdfBytes,
+            fileName: invoiceFileName,
             accessToken,
             phoneNumberId,
             apiVersion,
@@ -2285,14 +2311,14 @@ export async function POST(request: NextRequest) {
 
     const sendResult = await sendInvoiceTemplate({
       recipientPhone,
-      customerName: invoice.customerName,
-      billNumber: invoice.billNumber,
-      billAmount: invoice.billAmount,
-      paidAmount: invoice.paidAmount,
-      dueAmount: invoice.dueAmount,
-      paymentMethod: invoice.paymentMethod,
+      customerName: invoiceDetails.customerName,
+      billNumber: invoiceDetails.billNumber,
+      billAmount: invoiceDetails.billAmount,
+      paidAmount: invoiceDetails.paidAmount,
+      dueAmount: invoiceDetails.dueAmount,
+      paymentMethod: invoiceDetails.paymentMethod,
       mediaId: uploadResult.mediaId,
-      fileName: invoice.fileName,
+      fileName: invoiceFileName,
       accessToken,
       phoneNumberId,
       apiVersion,
@@ -2328,8 +2354,8 @@ export async function POST(request: NextRequest) {
         whatsappTextSent: true,
         message:
           "NEW CITY STYLE invoice PDF sent to WhatsApp successfully.",
-        billNumber: invoice.billNumber,
-        fileName: invoice.fileName,
+        billNumber: invoiceDetails.billNumber,
+        fileName: invoiceFileName,
         recipientPhone,
         messageMode:
           whatsappMode === "text"
@@ -2362,7 +2388,8 @@ export async function POST(request: NextRequest) {
         error:
           error instanceof Error
             ? error.message
-            : "Unexpected invoice PDF error.",
+            : "Unexpected invoice WhatsApp error.",
+        stage: "invoice_route_error",
       },
       {
         status: 500,
