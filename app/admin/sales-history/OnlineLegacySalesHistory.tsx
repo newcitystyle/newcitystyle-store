@@ -23,6 +23,9 @@ type Sale = {
   deleted_at?: string | null;
   deleted_by?: string | null;
   refunded_amount?: number | string | null;
+  source?: string | null;
+  transaction_id?: string | null;
+  updated_at?: string | null;
 };
 
 type SaleItem = {
@@ -339,6 +342,63 @@ export default function SalesHistoryPage() {
       salesRows.push(...batch);
       if (batch.length < 1000) break;
     }
+
+    // Merge verified Desktop V60 bills into this same legacy Sales History.
+    // The API is read-only here; it does not write or duplicate any invoice.
+    let desktopRows: Sale[] = [];
+    try {
+      const desktopResponse = await fetch(
+        "/api/ncs-core-cloud/v1/admin/v91-sales",
+        { credentials: "same-origin", cache: "no-store" }
+      );
+      const desktopData = await desktopResponse.json();
+      if (
+        !desktopResponse.ok ||
+        desktopData?.ok !== true ||
+        !Array.isArray(desktopData.sales)
+      ) {
+        throw new Error(
+          desktopData?.error || "Desktop cloud bills could not be loaded."
+        );
+      }
+
+      desktopRows = (desktopData.sales as Sale[])
+        .filter((row) => norm(row.source).includes("v60"))
+        .map((row) => ({
+          ...row,
+          bill_discount: row.bill_discount ?? (row as Sale & { discount?: number | string }).discount ?? 0,
+          payment_status:
+            num(row.due_amount) > 0
+              ? "partial"
+              : "paid",
+          sale_status: row.sale_status || "completed",
+          source: "V60_CLOUD_UNRECONCILED",
+        }));
+
+      // If a bill already exists in the legacy POS table, keep that canonical
+      // row once instead of displaying the same invoice twice.
+      const existingInvoices = new Set(
+        salesRows
+          .map((row) => String(row.invoice_number || "").trim())
+          .filter(Boolean)
+      );
+      const existingIds = new Set(salesRows.map((row) => String(row.id)));
+      desktopRows = desktopRows.filter((row) => {
+        const invoice = String(row.invoice_number || "").trim();
+        return (
+          !existingIds.has(String(row.id)) &&
+          (!invoice || !existingInvoices.has(invoice))
+        );
+      });
+    } catch (desktopError) {
+      console.error("Unable to load Desktop V60 bills:", desktopError);
+      setErrorText(
+        desktopError instanceof Error
+          ? desktopError.message
+          : "Desktop cloud bills could not be loaded."
+      );
+    }
+
     const exchangeRows: Array<{ id: string; return_id?: string | null; sale_id?: string | null; difference_amount?: number | string | null; settlement_direction?: string | null; settlement_method?: string | null; settlement_status?: string | null; created_at?: string | null }> = [];
     let exchangeLoadError: { message: string } | null = null;
     for (let offset = 0; ; offset += 1000) {
@@ -444,11 +504,18 @@ export default function SalesHistoryPage() {
         );
       }
 
+      const onlineRows = (
+        (salesResult.data || []) as unknown as Sale[]
+      ).map((sale) => ({
+        ...sale,
+        refunded_amount: refundBySale.get(sale.id) || 0,
+      }));
       setSales(
-        ((salesResult.data || []) as unknown as Sale[]).map((sale) => ({
-          ...sale,
-          refunded_amount: refundBySale.get(sale.id) || 0,
-        }))
+        [...onlineRows, ...desktopRows].sort(
+          (a, b) =>
+            new Date(b.created_at || 0).getTime() -
+            new Date(a.created_at || 0).getTime()
+        )
       );
     }
 
@@ -710,23 +777,86 @@ export default function SalesHistoryPage() {
   async function showDetails(sale: Sale) {
     setDetailsLoading(true);
 
-    const { data, error } = await supabase
-      .from("pos_sale_items")
-      .select("*")
-      .eq("sale_id", sale.id)
-      .order("id", { ascending: true });
+    try {
+      if (norm(sale.source).includes("v60")) {
+        const response = await fetch(
+          "/api/ncs-core-cloud/v1/admin/v91-sales?mode=detail&id=" +
+            encodeURIComponent(sale.id),
+          { credentials: "same-origin", cache: "no-store" }
+        );
+        const detail = await response.json();
+        if (!response.ok || detail?.ok !== true) {
+          throw new Error(detail?.error || "Unable to load Desktop invoice details.");
+        }
 
-    if (error) {
-      console.error(error);
-      setNotice(error.message || "Unable to load invoice items.");
-    } else {
+        const rawSale = detail.sale || {};
+        const payload = rawSale.payload || {};
+        const rawItems = Array.isArray(detail.items)
+          ? detail.items
+          : Array.isArray(payload.items)
+            ? payload.items
+            : [];
+        const items: SaleItem[] = rawItems.map(
+          (item: Record<string, unknown>, index: number) => ({
+            id: index + 1,
+            sale_id: sale.id,
+            product_name: String(
+              item.product_name || item.productName || item.name || "Product"
+            ),
+            barcode: String(item.barcode || ""),
+            size: String(item.size || ""),
+            color: String(item.color || ""),
+            quantity: num(item.quantity),
+            unit_price: num(
+              item.unit_price ?? item.unitPrice ?? item.price ?? item.mrp
+            ),
+            line_total: num(
+              item.line_total ?? item.lineTotal ?? item.total
+            ),
+            returned_quantity: 0,
+          })
+        );
+
+        setSelected({
+          ...sale,
+          subtotal: sale.subtotal ?? payload.subtotal,
+          bill_discount: sale.bill_discount ?? payload.discount,
+          tax_amount: sale.tax_amount ?? payload.taxAmount ?? 0,
+          round_off: sale.round_off ?? payload.roundOff ?? 0,
+          total_amount: sale.total_amount ?? rawSale.total ?? payload.total,
+          paid_amount: sale.paid_amount ?? rawSale.paid ?? payload.paid,
+          due_amount: sale.due_amount ?? rawSale.due ?? payload.due,
+          payment_method: sale.payment_method ?? payload.paymentMethod,
+          payment_status:
+            num(sale.due_amount ?? rawSale.due ?? payload.due) > 0
+              ? "partial"
+              : "paid",
+          items,
+        });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("pos_sale_items")
+        .select("*")
+        .eq("sale_id", sale.id)
+        .order("id", { ascending: true });
+
+      if (error) throw error;
       setSelected({
         ...sale,
         items: (data || []) as unknown as SaleItem[],
       });
+    } catch (error) {
+      console.error("Unable to load invoice details:", error);
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Unable to load invoice items."
+      );
+    } finally {
+      setDetailsLoading(false);
     }
-
-    setDetailsLoading(false);
   }
 
   function availableReturnQuantity(item: SaleItem) {
@@ -2321,9 +2451,6 @@ export default function SalesHistoryPage() {
           <span>NEW CITY STYLE • BILLING REPORTS</span>
           <h1>Sales History</h1>
           <p>Review every POS bill, customer payment, due amount and sold item.</p>
-          <a href="/admin/sales-history-v91" style={{display:"inline-flex",marginTop:12,padding:"9px 14px",borderRadius:9,background:"#0A2E73",color:"#FFFFFF",fontWeight:700,textDecoration:"none"}}>
-            Verified New Bills (V91) →
-          </a>
         </div>
         <button onClick={loadSales} disabled={loading}>
           {loading ? "Refreshing..." : "↻ Refresh"}
@@ -2414,6 +2541,11 @@ export default function SalesHistoryPage() {
                 <div className="saleTop">
                   <div>
                     <span className="invoice">{sale.invoice_number || "POS Invoice"}</span>
+                    {norm(sale.source).includes("v60") && (
+                      <span className="badge" style={{ marginLeft: 8 }}>
+                        DESKTOP • CLOUD
+                      </span>
+                    )}
                     <h2>{sale.customer_name || "Walk-in Customer"}</h2>
                     <p>{sale.customer_phone || "No mobile"} • {formatDate(sale.created_at)}</p>
                   </div>
@@ -2678,24 +2810,28 @@ export default function SalesHistoryPage() {
                 Close
               </button>
 
-              <button
-                className="editPaymentAction"
-                onClick={openPaymentEditor}
-                disabled={norm(selected.sale_status) === "cancelled"}
-              >
-                Edit Payment
-              </button>
+              {!norm(selected.source).includes("v60") && (
+                <>
+                  <button
+                    className="editPaymentAction"
+                    onClick={openPaymentEditor}
+                    disabled={norm(selected.sale_status) === "cancelled"}
+                  >
+                    Edit Payment
+                  </button>
 
-              <button
-                className="returnAction"
-                onClick={openReturnModal}
-                disabled={selected.items.every(
-                  (item) => availableReturnQuantity(item) <= 0
-                )}
-              >
-                <span className="returnActionIcon">↩</span>
-                Return / Exchange
-              </button>
+                  <button
+                    className="returnAction"
+                    onClick={openReturnModal}
+                    disabled={selected.items.every(
+                      (item) => availableReturnQuantity(item) <= 0
+                    )}
+                  >
+                    <span className="returnActionIcon">↩</span>
+                    Return / Exchange
+                  </button>
+                </>
+              )}
 
               <button
                 className="printAction"
@@ -2765,13 +2901,22 @@ export default function SalesHistoryPage() {
                 </button>
               </div>
 
-              <button
-                className="deleteAction"
-                onClick={deleteSelectedSale}
-                disabled={deleteSaving}
-              >
-                {deleteSaving ? "Deleting..." : "Delete Bill"}
-              </button>
+              {!norm(selected.source).includes("v60") && (
+                <button
+                  className="deleteAction"
+                  onClick={deleteSelectedSale}
+                  disabled={deleteSaving}
+                >
+                  {deleteSaving ? "Deleting..." : "Delete Bill"}
+                </button>
+              )}
+              {norm(selected.source).includes("v60") && (
+                <p style={{ width: "100%", color: "#8b6417", fontSize: 12 }}>
+                  Desktop cloud invoice • view/print/WhatsApp available. Payment edits,
+                  returns and deletion stay locked until stock and customer-ledger
+                  reconciliation is verified.
+                </p>
+              )}
             </div>
           </section>
         </div>
