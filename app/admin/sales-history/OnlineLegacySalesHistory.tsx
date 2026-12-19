@@ -347,9 +347,21 @@ export default function SalesHistoryPage() {
     // The API is read-only here; it does not write or duplicate any invoice.
     let desktopRows: Sale[] = [];
     try {
+      // Reuse the already signed-in Supabase owner session for this protected read API.
+      // The API verifies the bearer token against the configured owner email.
+      const { data: ownerSessionData, error: ownerSessionError } =
+        await supabase.auth.getSession();
+      const ownerAccessToken = ownerSessionData.session?.access_token || "";
+      if (ownerSessionError || !ownerAccessToken) {
+        throw new Error("OWNER_LOGIN_REQUIRED");
+      }
       const desktopResponse = await fetch(
         "/api/ncs-core-cloud/v1/admin/v91-sales",
-        { credentials: "same-origin", cache: "no-store" }
+        {
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${ownerAccessToken}` },
+        }
       );
       const desktopData = await desktopResponse.json();
       if (
