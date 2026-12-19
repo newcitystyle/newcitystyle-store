@@ -791,10 +791,21 @@ export default function SalesHistoryPage() {
 
     try {
       if (norm(sale.source).includes("v60")) {
+        // Reuse the active owner session for the protected invoice-detail API.
+        const { data: detailSessionData, error: detailSessionError } =
+          await supabase.auth.getSession();
+        const detailAccessToken = detailSessionData.session?.access_token || "";
+        if (detailSessionError || !detailAccessToken) {
+          throw new Error("OWNER_LOGIN_REQUIRED");
+        }
         const response = await fetch(
           "/api/ncs-core-cloud/v1/admin/v91-sales?mode=detail&id=" +
             encodeURIComponent(sale.id),
-          { credentials: "same-origin", cache: "no-store" }
+          {
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { Authorization: `Bearer ${detailAccessToken}` },
+          }
         );
         const detail = await response.json();
         if (!response.ok || detail?.ok !== true) {
