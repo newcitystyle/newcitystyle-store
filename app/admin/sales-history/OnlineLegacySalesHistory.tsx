@@ -375,7 +375,7 @@ export default function SalesHistoryPage() {
       }
 
       desktopRows = (desktopData.sales as Sale[])
-        .filter((row) => norm(row.source).includes("v60"))
+        .filter((row) => /v60|recovery|v59|archive/i.test(norm(row.source)))
         .map((row) => ({
           ...row,
           bill_discount: row.bill_discount ?? (row as Sale & { discount?: number | string }).discount ?? 0,
