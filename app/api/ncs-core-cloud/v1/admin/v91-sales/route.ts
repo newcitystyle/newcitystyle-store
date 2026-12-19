@@ -28,21 +28,39 @@ export async function GET(req:NextRequest){
  try{
   const c=db();
   if(mode==='list'){
-   const [a,b]=await Promise.all([
+   const [a,b,recoveryPages]=await Promise.all([
     c.from('pos_sales').select('id,invoice_number,customer_name,customer_phone,payment_method,sale_status,subtotal,bill_discount,tax_amount,round_off,total_amount,paid_amount,due_amount,created_at,updated_at,is_deleted,stock_restored').eq('is_deleted',false).order('created_at',{ascending:false}).limit(1200),
     c.rpc('ncs_v91_list_v60'),
+    Promise.all([0,250,500].map(p_offset=>c.rpc('ncs_recovery_sales_history_v59',{
+     p_kind:'sales',p_sale_id:null,p_offset,p_limit:250
+    }))),
    ]);
    if(a.error||b.error)throw Error(a.error?.message||b.error?.message||'SALES_READ_FAILED');
+   const recoveryError=recoveryPages.find(x=>x.error)?.error;
+   if(recoveryError)throw Error(recoveryError.message||'RECOVERY_SALES_READ_FAILED');
    const pos=(a.data||[]).map(s=>({...s,source:'VERIFIED_POS_CANDIDATE'}));
    const v60=Array.isArray(b.data)?b.data:[];
    const cancels=await c.from('ncs_v95_v60_cancellations').select('bill_id');
    if(cancels.error)throw Error(cancels.error.message);
    const pendingIds=new Set((cancels.data||[]).map(x=>String(x.bill_id)));
    const activeV60=v60.filter(x=>!pendingIds.has(String(x.id)));
-   const all=[...pos,...activeV60].sort((x,y)=>Date.parse(String(y.created_at||''))-Date.parse(String(x.created_at||'')));
-   return output({ok:true,source:'V91_SPLIT_SOURCES',sales:all,
-    posRows:pos.length,v60Rows:activeV60.length,pendingV60Cancellations:pendingIds.size,
-    complete:false,warning:'Not all Neon-era invoices or Android pending bills have been reconciled. V60 inventory is NOT confirmed deducted. Old reports remain available.'});
+   const recoveryRows=recoveryPages.flatMap(x=>object(x.data)&&Array.isArray(x.data.rows)?x.data.rows:[]);
+   const knownIds=new Set([...pos,...activeV60].map(x=>String(x.id||'')));
+   const knownInvoices=new Set([...pos,...activeV60].map(x=>String(x.invoice_number||'').trim().toLowerCase()).filter(Boolean));
+   const legacy=recoveryRows.filter(x=>{
+    const row=object(x)?x:{};
+    const rowId=String(row.id||'');
+    const invoice=String(row.invoice_number||'').trim().toLowerCase();
+    if((rowId&&knownIds.has(rowId))||(invoice&&knownInvoices.has(invoice)))return false;
+    if(rowId)knownIds.add(rowId);
+    if(invoice)knownInvoices.add(invoice);
+    return true;
+   }).map(x=>({...x,source:x.__ncs_archive_v59===true?'V59_ARCHIVE':'RECOVERY_CLOUD'}));
+   const all=[...pos,...activeV60,...legacy].sort((x,y)=>Date.parse(String(y.created_at||''))-Date.parse(String(x.created_at||'')));
+   return output({ok:true,source:'V91_MERGED_POS_V60_RECOVERY',sales:all,
+    posRows:pos.length,v60Rows:activeV60.length,recoveryRows:legacy.length,
+    pendingV60Cancellations:pendingIds.size,
+    complete:false,warning:'Historical records are included where present in the recovery index. Android pending bills and inventory reconciliation are not verified.'});
   }
   if(!UUID.test(id))return output({ok:false,error:'INVALID_SALE_ID'},400);
   if(mode==='detail'){
@@ -63,6 +81,14 @@ export async function GET(req:NextRequest){
    if(object(v.data)&&v.data.ok===true)return output({ok:true,source:'V60',sale:v.data,
      items:Array.isArray((v.data.payload as Row|undefined)?.items)?(v.data.payload as Row).items:[],verifiedStock:false,
      warning:'V60 bill has no verified cloud stock debit. Editing quantities/deleting could double inventory. Locked until reconciling stock and dues.'});
+   const recovery=await c.rpc('ncs_recovery_sales_history_v59',{
+    p_kind:'items',p_sale_id:id,p_offset:0,p_limit:250
+   });
+   if(recovery.error)throw Error(recovery.error.message||'RECOVERY_DETAIL_READ_FAILED');
+   if(object(recovery.data)&&Array.isArray(recovery.data.rows)){
+    return output({ok:true,source:'RECOVERY',sale:{id},items:recovery.data.rows,
+     verifiedStock:false,warning:'Historical invoice details only. Stock, returns and financial ledgers are not verified; edit/delete remain locked.'});
+   }
    return output({ok:false,error:'SALE_NOT_FOUND'},404);
   }
   return output({ok:false,error:'INVALID_MODE'},400);
