@@ -790,7 +790,7 @@ export default function SalesHistoryPage() {
     setDetailsLoading(true);
 
     try {
-      if (norm(sale.source).includes("v60")) {
+      if (/v60|recovery|v59|archive/i.test(norm(sale.source))) {
         // Reuse the active owner session for the protected invoice-detail API.
         const { data: detailSessionData, error: detailSessionError } =
           await supabase.auth.getSession();
