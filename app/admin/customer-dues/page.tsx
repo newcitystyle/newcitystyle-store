@@ -288,43 +288,25 @@ export default function CustomerDuesPage() {
 
     try {
 
-      // Supabase caps each response at 1,000 rows. Page through every ledger table.
+      // V69 is the authoritative live ledger. Do not read stale legacy balances.
+      const { data: v69Data, error: v69Error } = await supabase.rpc(
+        "ncs_account_read_v69",
+        { p_kind: "dues" },
+      );
+      if (v69Error) throw v69Error;
 
-      const accountData: Record<string, unknown>[] = [];
-
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("customer_credit_accounts").select("*").order("current_balance", { ascending: false }).range(offset, offset + 999);
-
-        if (error) throw error;
-
-        const batch = data || [];
-
-        accountData.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
+      const v69 = (v69Data || {}) as {
+        ok?: boolean;
+        error?: string;
+        accounts?: Record<string, unknown>[];
+        transactions?: Record<string, unknown>[];
+        reminder_logs?: Record<string, unknown>[];
+      };
+      if (v69.ok !== true || !Array.isArray(v69.accounts)) {
+        throw new Error(v69.error || "Unable to load the live customer ledger.");
       }
-
-
-
-      const transactionData: Record<string, unknown>[] = [];
-
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("customer_credit_transactions").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
-
-        if (error) throw error;
-
-        const batch = data || [];
-
-        transactionData.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
-      }
-
-
+      const accountData = v69.accounts;
+      const transactionData = Array.isArray(v69.transactions) ? v69.transactions : [];
 
       const reminderData: Record<string, unknown>[] = [];
 
@@ -352,7 +334,7 @@ export default function CustomerDuesPage() {
 
       setTransactions(transactionData as unknown as CreditTransaction[]);
 
-      setReminderLogs(reminderData as unknown as ReminderLog[]);
+      setReminderLogs((Array.isArray(v69.reminder_logs) ? v69.reminder_logs : reminderData) as unknown as ReminderLog[]);
 
     } catch (error) {
 
