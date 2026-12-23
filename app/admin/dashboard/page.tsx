@@ -10157,6 +10157,180 @@ function EmptyState({
 
 
 
+
+        /* NCS EXECUTIVE COMMAND DECK 2.0 — visual-only upgrade */
+        .dashboardPage.ncsAdvancedDashboard {
+          --mx-ink:#071b35;
+          --mx-violet:#0a2e73;
+          --mx-cyan:#16a6a1;
+          --mx-pink:#d4af37;
+          --mx-gold:#d4af37;
+          --mx-green:#159b75;
+          color:#10233f;
+          background:
+            radial-gradient(ellipse at 82% 0%,rgba(16,166,161,.075),transparent 32%),
+            radial-gradient(ellipse at 8% 16%,rgba(212,175,55,.08),transparent 26%),
+            linear-gradient(180deg,#f8fbff 0%,#f2f6fa 55%,#fbf8ef 100%) !important;
+        }
+        .dashboardPage .hero {
+          min-height:190px;
+          padding:30px 34px !important;
+          border:1px solid rgba(212,175,55,.48) !important;
+          border-radius:28px !important;
+          background:
+            radial-gradient(circle at 84% 18%,rgba(22,166,161,.28),transparent 25%),
+            radial-gradient(circle at 12% 115%,rgba(212,175,55,.20),transparent 34%),
+            linear-gradient(115deg,#061a38 0%,#0a2e73 54%,#075b62 100%) !important;
+          box-shadow:0 24px 60px rgba(7,35,76,.19),inset 0 1px 0 rgba(255,255,255,.16) !important;
+        }
+        .dashboardPage .hero h1 {
+          font-size:clamp(34px,3.6vw,50px) !important;
+          letter-spacing:-1.8px !important;
+        }
+        .dashboardPage .heroActions { gap:9px !important; }
+        .dashboardPage .heroActions button,
+        .dashboardPage .heroActions a {
+          min-height:44px;
+          border-radius:13px !important;
+          transition:transform .2s ease,box-shadow .2s ease,filter .2s ease !important;
+        }
+        .dashboardPage .heroActions button:hover,
+        .dashboardPage .heroActions a:hover {
+          transform:translateY(-2px);
+          box-shadow:0 12px 24px rgba(0,0,0,.18);
+          filter:brightness(1.06);
+        }
+        .dashboardPage .ncsMatrixField {
+          min-height:390px;
+          border:1px solid rgba(212,175,55,.34) !important;
+          border-radius:30px !important;
+          background:
+            radial-gradient(circle at 50% 48%,rgba(17,120,139,.30),transparent 26%),
+            radial-gradient(circle at 12% 12%,rgba(212,175,55,.15),transparent 25%),
+            radial-gradient(circle at 90% 88%,rgba(20,160,133,.16),transparent 27%),
+            linear-gradient(135deg,#071a38 0%,#0b2c59 48%,#064b54 100%) !important;
+          box-shadow:0 26px 62px rgba(8,33,70,.18),inset 0 1px 0 rgba(255,255,255,.12) !important;
+        }
+        .dashboardPage .ncsMatrixBackdrop {
+          opacity:.78;
+          background:
+            linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+            linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+          background-size:32px 32px;
+        }
+        .dashboardPage .ncsMatrixRing { border-color:rgba(212,175,55,.20); }
+        .dashboardPage .ncsMatrixHeader { padding:22px 24px 0; }
+        .dashboardPage .ncsMatrixHeader span {
+          color:#e8c75e !important;
+          font-size:9px;
+          letter-spacing:1.7px;
+        }
+        .dashboardPage .ncsMatrixHeader strong {
+          color:#fff;
+          font-size:21px;
+          letter-spacing:-.55px;
+        }
+        .dashboardPage .ncsMatrixHeader small { color:rgba(238,247,255,.68);font-size:10px; }
+        .dashboardPage .ncsMatrixCore {
+          width:184px;height:184px;
+          border:1px solid rgba(232,199,94,.60);
+          background:
+            radial-gradient(circle at 50% 25%,rgba(255,255,255,.22),transparent 34%),
+            linear-gradient(145deg,#0e7890 0%,#0a2e73 58%,#082b43 100%);
+          box-shadow:0 0 0 9px rgba(212,175,55,.07),0 0 0 20px rgba(22,166,161,.055),0 25px 58px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.28);
+        }
+        .dashboardPage .ncsMatrixCore small { color:#f0d77e;font-size:8px; }
+        .dashboardPage .ncsMatrixCore strong { font-size:28px;letter-spacing:-1.2px; }
+        .dashboardPage .ncsMatrixCore p { color:rgba(255,255,255,.78);font-size:8px; }
+        .dashboardPage .ncsMatrixCoreStatus { color:#aaf4d2;font-size:8px; }
+        .dashboardPage .ncsMatrixNode {
+          width:238px;min-height:82px;padding:13px 15px;
+          border:1px solid rgba(255,255,255,.20);
+          border-radius:19px;
+          background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.055));
+          box-shadow:0 16px 34px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.14);
+          backdrop-filter:blur(18px);
+        }
+        .dashboardPage .ncsMatrixNode:hover {
+          transform:translateY(-5px) scale(1.025);
+          border-color:rgba(232,199,94,.70);
+          background:linear-gradient(135deg,rgba(255,255,255,.19),rgba(255,255,255,.085));
+          box-shadow:0 22px 42px rgba(0,0,0,.30),0 0 0 3px rgba(212,175,55,.08);
+        }
+        .dashboardPage .ncsMatrixNodeIcon {
+          width:46px;height:46px;border-radius:15px;
+          border:1px solid rgba(255,255,255,.22);
+          box-shadow:0 9px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.18);
+        }
+        .dashboardPage .ncsMatrixNode small { color:#e9d58c;font-size:7px;letter-spacing:1.15px; }
+        .dashboardPage .ncsMatrixNode strong { font-size:11px;letter-spacing:.05px; }
+        .dashboardPage .ncsMatrixNode b { color:rgba(245,250,255,.82);font-size:8px; }
+        .dashboardPage .ncsMatrixNodeSales { --node:#315fce; }
+        .dashboardPage .ncsMatrixNodeStock { --node:#159b75; }
+        .dashboardPage .ncsMatrixNodeCustomer { --node:#c04d89; }
+        .dashboardPage .ncsMatrixNodeFinance { --node:#c18a27; }
+        .dashboardPage .ncsMatrixNodeProfit { --node:#078f9f; }
+        .dashboardPage .ncsMatrixNodeWeb { --node:#526da8; }
+        .dashboardPage .executivePulseStrip {
+          border:1px solid rgba(10,46,115,.11) !important;
+          border-radius:24px !important;
+          background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(247,250,252,.94)) !important;
+          box-shadow:0 18px 44px rgba(8,39,78,.085),inset 0 1px 0 #fff !important;
+        }
+        .dashboardPage .executivePulseLead {
+          border-right:1px solid rgba(10,46,115,.10);
+        }
+        .dashboardPage .executivePulseLead > span,
+        .dashboardPage .executivePulseMetric > span {
+          color:#8a6a18 !important;
+          letter-spacing:1.1px;
+          font-weight:900;
+        }
+        .dashboardPage .executivePulseLead > strong { color:#0a2e73 !important; }
+        .dashboardPage .executivePulseMetric > strong {
+          color:#0a2e73 !important;
+          letter-spacing:-.8px;
+          font-variant-numeric:tabular-nums;
+        }
+        .dashboardPage .executivePulseMetric.profit > strong { color:#087a60 !important; }
+        .dashboardPage .executivePulseMetric small { color:#69788b !important; }
+        .dashboardPage .primaryKpis > *,
+        .dashboardPage .panel,
+        .dashboardPage .todayOwnerProfitPanel,
+        .dashboardPage .profitIntelligencePanel,
+        .dashboardPage .googleBusinessPanel,
+        .dashboardPage .quickActionsPanel,
+        .dashboardPage .visitorSummaryPanel {
+          border:1px solid rgba(10,46,115,.10) !important;
+          border-radius:20px !important;
+          background:rgba(255,255,255,.94) !important;
+          box-shadow:0 14px 36px rgba(8,39,78,.065),inset 0 1px 0 #fff !important;
+        }
+        .dashboardPage .primaryKpis > * { transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease; }
+        .dashboardPage .primaryKpis > *:hover {
+          transform:translateY(-5px);
+          border-color:rgba(212,175,55,.45) !important;
+          box-shadow:0 22px 44px rgba(8,39,78,.12) !important;
+        }
+        @media(max-width:1100px) {
+          .dashboardPage .hero { padding:24px !important; }
+          .dashboardPage .ncsMatrixField { min-height:auto; }
+          .dashboardPage .ncsMatrixNode { width:auto; }
+          .dashboardPage .executivePulseLead { border-right:0; }
+        }
+        @media(max-width:720px) {
+          .dashboardPage .hero { border-radius:20px !important;padding:22px 18px !important; }
+          .dashboardPage .hero h1 { font-size:32px !important; }
+          .dashboardPage .ncsMatrixField { border-radius:22px !important; }
+          .dashboardPage .ncsMatrixHeader { padding:18px 18px 0; }
+        }
+        @media(prefers-reduced-motion:reduce) {
+          .dashboardPage .ncsMatrixCorePulse,
+          .dashboardPage .ncsMatrixRingOne { animation:none !important; }
+          .dashboardPage .ncsMatrixNode,
+          .dashboardPage .heroActions button,
+          .dashboardPage .heroActions a { transition:none !important; }
+        }
       `}</style>
     </div>
   );
