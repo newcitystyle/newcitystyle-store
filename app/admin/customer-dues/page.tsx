@@ -633,13 +633,35 @@ export default function CustomerDuesPage() {
 
 
 
-      const { data, error } = await supabase.rpc(
+      const { data: sessionData, error: sessionError } =
 
-        "ncs_account_commit_v69",
+        await supabase.auth.getSession();
 
-        {
 
-          p: {
+
+      if (sessionError || !sessionData.session?.access_token) {
+
+        throw new Error("Admin session expired. Sign in again before saving.");
+
+      }
+
+
+
+      const response = await fetch("/api/admin/customer-dues/payment", {
+
+        method: "POST",
+
+        headers: {
+
+          "Content-Type": "application/json",
+
+          Authorization: `Bearer ${sessionData.session.access_token}`,
+
+        },
+
+        body: JSON.stringify({
+
+          payment: {
 
             kind: "customer",
 
@@ -661,17 +683,15 @@ export default function CustomerDuesPage() {
 
           },
 
-        },
+        }),
 
-      );
+        cache: "no-store",
 
-
-
-      if (error) throw error;
+      });
 
 
 
-      const result = (data || {}) as {
+      const result = (await response.json().catch(() => ({}))) as {
 
         ok?: boolean;
 
@@ -684,6 +704,14 @@ export default function CustomerDuesPage() {
         duplicate?: boolean;
 
       };
+
+
+
+      if (!response.ok && result.ok !== true) {
+
+        throw new Error(result.error || "Unable to save customer payment.");
+
+      }
 
 
 
