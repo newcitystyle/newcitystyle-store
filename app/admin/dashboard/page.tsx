@@ -2056,95 +2056,43 @@ export default function AdminDashboardPage() {
         showDashboardDetails ? "showAdvancedDetails" : ""
       }`}
     >
-      <section className="hero">
-        <div className="heroMotion" aria-hidden="true">
-          <span className="heroSweep" />
-          <span className="heroOrb heroOrbOne" />
-          <span className="heroOrb heroOrbTwo" />
-          <span className="heroRupee">₹</span>
+      <header className="ncsOwnerHeader">
+        <div className="ncsBrandLockup">
+          <div className="ncsBrandMark">NCS</div>
+          <div><span>NEW CITY STYLE</span><strong>STORE MANAGEMENT</strong></div>
+        </div>
+        <div className="ncsHeaderStatus"><i /> LIVE BUSINESS DATA <span>•</span> {adminEmail || "Administrator"}</div>
+        <div className="ncsHeaderActions">
+          <button type="button" className={refreshing ? "refreshButton refreshing" : "refreshButton"} onClick={() => { void loadDashboard(true); void loadGoogleBusinessStatus(true); void loadAppDownloadStats(true); void loadProfitSummary(); void loadTodayOwnerProfit(); }} disabled={refreshing}>{refreshing ? "Refreshing…" : "↻ Refresh"}</button>
+          <Link href="/admin/pos" className="newBillButton">＋ Create Bill</Link>
+          <button type="button" className="detailsToggleButton" onClick={() => setShowDashboardDetails((current) => !current)} aria-expanded={showDashboardDetails}>{showDashboardDetails ? "Less detail" : "Full detail"}</button>
+          <button type="button" className="ncsLogoutButton" onClick={handleLogout}>Sign out</button>
+        </div>
+      </header>
 
-          <div className="heroShopExit">
-            <div className="heroShopDoor">
-              <span>NCS</span>
-              <i />
-            </div>
-
-            <div className="heroShopCustomer customerA">
-              <span className="heroCustomerHead" />
-              <span className="heroCustomerBody" />
-              <b className="heroCustomerBag bagBlue">NCS</b>
-            </div>
-
-            <div className="heroShopCustomer customerB">
-              <span className="heroCustomerHead" />
-              <span className="heroCustomerBody" />
-              <b className="heroCustomerBag bagGold">NCS</b>
-            </div>
-
-            <div className="heroShopCustomer customerC">
-              <span className="heroCustomerHead" />
-              <span className="heroCustomerBody" />
-              <b className="heroCustomerBag bagBlue">NCS</b>
-            </div>
+      <section className="ncsWelcomePanel">
+        <div className="ncsWelcomeCopy">
+          <span className="ncsEyebrow">OWNER’S OVERVIEW</span>
+          <h1>Your store, at a glance.</h1>
+          <p>Sales, stock, customer accounts and store performance — together in one clear view.</p>
+          <div className="ncsWelcomeFacts">
+            <span><b>Today’s sales</b><strong>{formatCurrency(business.todaySales)}</strong></span>
+            <span><b>Customer receivables</b><strong>{formatCurrency(business.totalReceivable)}</strong></span>
+            <span><b>Low-stock alerts</b><strong>{dashboardStats.lowStockProducts}</strong></span>
           </div>
         </div>
-
-        <div>
-          <span>NEW CITY STYLE • BUSINESS COMMAND CENTRE</span>
-          <h1>Good morning, Badri</h1>
-          <p>
-            Live retail sales, cash flow, receivables, payables,
-            inventory, online orders and customer activity.
-          </p>
-          <small>
-            Signed in as {adminEmail || "Administrator"}
-          </small>
-        </div>
-
-        <div className="heroActions">
-          <button
-            type="button"
-            className={refreshing ? "refreshButton refreshing" : "refreshButton"}
-            onClick={() => {
-              void loadDashboard(true);
-              void loadGoogleBusinessStatus(true);
-              void loadAppDownloadStats(true);
-              void loadProfitSummary();
-              void loadTodayOwnerProfit();
-            }}
-            disabled={refreshing}
-          >
-            {refreshing ? "Refreshing..." : "↻ Refresh"}
-          </button>
-          <Link href="/admin/pos" className="newBillButton">
-            ＋ New Bill
-          </Link>
-          <button
-            type="button"
-            className="detailsToggleButton"
-            onClick={() => setShowDashboardDetails((current) => !current)}
-            aria-expanded={showDashboardDetails}
-          >
-            {showDashboardDetails ? "Compact View" : "More Details"}
-          </button>
-          <button type="button" onClick={handleLogout}>
-            Logout
-          </button>
-        </div>
+        <div className="ncsWelcomeAccent" aria-hidden="true"><div className="ncsAccentRing" /><div className="ncsAccentCore">NCS</div><span>STYLE FOR EVERY FAMILY</span></div>
       </section>
 
-      <section className="ncsBusinessShortcuts" aria-label="NEW CITY STYLE business overview">
-        <div className="ncsShortcutsHeading">
-          <div><span>BUSINESS OVERVIEW</span><h2>Business Control Centre</h2><p>One clear view of your store operations and performance.</p></div>
-          <span className="ncsLivePill"><i /> LIVE DATA</span>
-        </div>
-        <div className="ncsShortcutGrid">
-          <Link href="/admin/pos" className="ncsShortcut sales"><span className="ncsShortcutIcon">₹</span><span><small>SALES & BILLING</small><strong>Billing Counter</strong><em>{formatCurrency(business.todaySales)} sales today</em></span><b>↗</b></Link>
-          <Link href="/admin/stock-intelligence" className="ncsShortcut stock"><span className="ncsShortcutIcon">▦</span><span><small>INVENTORY</small><strong>Stock Management</strong><em>{dashboardStats.lowStockProducts} low-stock alerts</em></span><b>↗</b></Link>
-          <Link href="/admin/customer-dues" className="ncsShortcut customers"><span className="ncsShortcutIcon">◎</span><span><small>RECEIVABLES</small><strong>Customer Accounts</strong><em>{formatCurrency(business.totalReceivable)} outstanding</em></span><b>↗</b></Link>
-          <Link href="/admin/cash-bank-book" className="ncsShortcut money"><span className="ncsShortcutIcon">▤</span><span><small>CASH & BANK</small><strong>Financial Position</strong><em>{formatCurrency(business.cashBalance + business.digitalBalance)} current balance</em></span><b>↗</b></Link>
-          <Link href="/admin/profit-intelligence" className="ncsShortcut profit"><span className="ncsShortcutIcon">↗</span><span><small>PROFITABILITY</small><strong>Profit Intelligence</strong><em>{formatCurrency(todayOwnerProfit.actualProfit)} tracked profit</em></span><b>↗</b></Link>
-          <Link href="/admin/analytics/visitors" className="ncsShortcut web"><span className="ncsShortcutIcon">◇</span><span><small>ONLINE STORE</small><strong>Website Analytics</strong><em>{todayTraffic.uniqueVisitors} visitors today</em></span><b>↗</b></Link>
+      <section className="ncsModuleSection" aria-label="Store management modules">
+        <div className="ncsSectionHeading"><div><span className="ncsEyebrow">WORKSPACE</span><h2>Manage your business</h2><p>Open a workspace to continue your daily operations.</p></div><span className="ncsSectionNote">6 KEY WORKSPACES</span></div>
+        <div className="ncsModuleGrid">
+          <Link href="/admin/pos" className="ncsModuleCard moduleSales"><span className="ncsModuleIcon">₹</span><span className="ncsModuleText"><small>01 · TRANSACTIONS</small><strong>Sales & Billing</strong><em>{formatCurrency(business.todaySales)} sales today</em></span><b>↗</b></Link>
+          <Link href="/admin/stock-intelligence" className="ncsModuleCard moduleStock"><span className="ncsModuleIcon">▦</span><span className="ncsModuleText"><small>02 · INVENTORY</small><strong>Stock Control</strong><em>{dashboardStats.lowStockProducts} low-stock alerts</em></span><b>↗</b></Link>
+          <Link href="/admin/customer-dues" className="ncsModuleCard moduleCustomers"><span className="ncsModuleIcon">◎</span><span className="ncsModuleText"><small>03 · RECEIVABLES</small><strong>Customer Accounts</strong><em>{formatCurrency(business.totalReceivable)} outstanding</em></span><b>↗</b></Link>
+          <Link href="/admin/cash-bank-book" className="ncsModuleCard moduleFinance"><span className="ncsModuleIcon">▤</span><span className="ncsModuleText"><small>04 · FINANCE</small><strong>Cash & Bank</strong><em>{formatCurrency(business.cashBalance + business.digitalBalance)} available balance</em></span><b>↗</b></Link>
+          <Link href="/admin/profit-intelligence" className="ncsModuleCard moduleProfit"><span className="ncsModuleIcon">↗</span><span className="ncsModuleText"><small>05 · PERFORMANCE</small><strong>Profit Intelligence</strong><em>{formatCurrency(todayOwnerProfit.actualProfit)} tracked profit</em></span><b>↗</b></Link>
+          <Link href="/admin/analytics/visitors" className="ncsModuleCard moduleOnline"><span className="ncsModuleIcon">◇</span><span className="ncsModuleText"><small>06 · E-COMMERCE</small><strong>Online Store</strong><em>{todayTraffic.uniqueVisitors} visitors today</em></span><b>↗</b></Link>
         </div>
       </section>
 
@@ -8585,6 +8533,21 @@ function VisitorMetric({
         .dashboardPage.ncsAdvancedDashboard .emptyState{color:#b5c9e2!important}
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard{padding:10px!important;gap:12px!important}.dashboardPage.ncsAdvancedDashboard .hero{padding:22px 17px!important;min-height:0!important}}
 
+
+        /* NCS OWNER WORKSPACE — new retail-first information architecture */
+        .dashboardPage.ncsAdvancedDashboard{max-width:none!important;width:100%!important;margin:0!important;padding:24px clamp(14px,2.2vw,34px)!important;gap:22px!important;background:#f3f5fa!important;color:#18243b!important;font-family:Inter,Arial,sans-serif!important}
+        .ncsOwnerHeader{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 18px;background:#fff;border:1px solid #e4e9f2;border-radius:16px;box-shadow:0 5px 18px rgba(20,42,82,.045)}
+        .ncsBrandLockup{display:flex;align-items:center;gap:11px;min-width:190px}.ncsBrandMark{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#0a2e73;color:#d4af37;font-weight:950;font-size:14px;letter-spacing:-.5px}.ncsBrandLockup>div:last-child{display:grid;gap:3px}.ncsBrandLockup span{font-size:12px;font-weight:950;letter-spacing:1.1px;color:#0a2e73}.ncsBrandLockup strong{font-size:9px;letter-spacing:1.4px;color:#8792a5}
+        .ncsHeaderStatus{display:flex;align-items:center;gap:8px;color:#68758b;font-size:10px;font-weight:800;letter-spacing:.6px}.ncsHeaderStatus i{width:8px;height:8px;border-radius:50%;background:#12a66a;box-shadow:0 0 0 4px #e2f7ec}.ncsHeaderActions{display:flex;align-items:center;gap:8px}.ncsHeaderActions button,.ncsHeaderActions a{min-height:38px;padding:0 13px;border-radius:9px;font-size:11px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.ncsHeaderActions .refreshButton,.ncsHeaderActions .detailsToggleButton{background:#f4f6fb;color:#31415d;border:1px solid #e4e9f2}.ncsHeaderActions .newBillButton{background:#0a2e73;color:#fff;border:1px solid #0a2e73;box-shadow:0 5px 12px rgba(10,46,115,.16)}.ncsHeaderActions .ncsLogoutButton{background:#fff;color:#a04455;border:1px solid #f0dfe3}
+        .ncsWelcomePanel{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 260px;align-items:center;min-height:220px;overflow:hidden;padding:30px 36px;border-radius:20px;background:linear-gradient(112deg,#092b68 0%,#0a3d91 56%,#236e9d 100%);box-shadow:0 16px 36px rgba(10,46,115,.16);color:#fff}
+        .ncsWelcomePanel:after{content:"";position:absolute;width:440px;height:440px;right:90px;top:-300px;border:1px solid rgba(212,175,55,.30);border-radius:50%;box-shadow:0 0 0 32px rgba(255,255,255,.025),0 0 0 70px rgba(255,255,255,.02);pointer-events:none}
+        .ncsWelcomeCopy{position:relative;z-index:1}.ncsEyebrow{display:block;color:#d4af37;font-size:9px;font-weight:950;letter-spacing:1.8px}.ncsWelcomeCopy h1{margin:10px 0 8px;color:#fff;font-size:clamp(28px,3vw,42px);font-weight:900;letter-spacing:-1.4px;line-height:1.05}.ncsWelcomeCopy p{margin:0;color:#d7e4f7;font-size:13px;max-width:620px}.ncsWelcomeFacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.ncsWelcomeFacts span{min-width:145px;display:grid;gap:5px;padding:10px 13px;border:1px solid rgba(255,255,255,.17);border-radius:10px;background:rgba(255,255,255,.09)}.ncsWelcomeFacts b{font-size:9px;color:#c4d6ed;font-weight:700}.ncsWelcomeFacts strong{font-size:16px;color:#fff;font-weight:900;font-variant-numeric:tabular-nums}
+        .ncsWelcomeAccent{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:13px;min-height:155px}.ncsAccentRing{position:absolute;width:155px;height:155px;border:1px solid rgba(212,175,55,.55);border-radius:50%;box-shadow:0 0 0 13px rgba(255,255,255,.035),0 0 0 27px rgba(255,255,255,.025)}.ncsAccentCore{width:92px;height:92px;display:grid;place-items:center;border:1px solid rgba(212,175,55,.8);border-radius:25px;background:linear-gradient(145deg,#174b91,#071f50);box-shadow:0 15px 30px rgba(0,0,0,.22);color:#e5c66b;font-size:25px;font-weight:950;letter-spacing:-1px}.ncsWelcomeAccent>span{font-size:8px;letter-spacing:1.5px;color:#d8e5f5;font-weight:850}
+        .ncsModuleSection{display:grid;gap:14px}.ncsSectionHeading{display:flex;align-items:end;justify-content:space-between;gap:14px}.ncsSectionHeading h2{margin:5px 0 3px;color:#172b4d;font-size:22px;font-weight:900;letter-spacing:-.6px}.ncsSectionHeading p{margin:0;color:#7b879a;font-size:11px}.ncsSectionNote{padding:7px 10px;border:1px solid #e1e7f1;border-radius:8px;background:#fff;color:#7a879b;font-size:9px;font-weight:850;letter-spacing:1px}
+        .ncsModuleGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ncsModuleCard{display:flex;align-items:center;gap:13px;min-width:0;min-height:90px;padding:15px 16px;border:1px solid #e4e9f2;border-radius:14px;background:#fff;text-decoration:none!important;box-shadow:0 4px 14px rgba(20,42,82,.035);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}.ncsModuleCard:hover{transform:translateY(-3px);border-color:#c7d3e8;box-shadow:0 12px 24px rgba(20,42,82,.09)}.ncsModuleIcon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:12px;background:#edf2ff;color:#2453a5;font-size:20px;font-weight:900}.ncsModuleText{display:grid;gap:3px;min-width:0}.ncsModuleText small{font-size:8px;letter-spacing:1px;font-weight:950;color:#8a96a9}.ncsModuleText strong{font-size:14px;font-weight:850;color:#1b2d4c}.ncsModuleText em{font-size:10px;font-style:normal;color:#718099;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ncsModuleCard>b{margin-left:auto;color:#a4afc0;font-size:17px}.moduleStock .ncsModuleIcon{background:#e8f7ef;color:#13865c}.moduleCustomers .ncsModuleIcon{background:#fff0f5;color:#c44b80}.moduleFinance .ncsModuleIcon{background:#fff5e5;color:#b77b1c}.moduleProfit .ncsModuleIcon{background:#e7f7f8;color:#087e8b}.moduleOnline .ncsModuleIcon{background:#f0edff;color:#7352bd}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseStrip{margin:0!important;border:1px solid #e3e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 4px 15px rgba(20,42,82,.04)!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead,.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{border-radius:0!important;box-shadow:none!important;border:0!important;border-right:1px solid #edf0f5!important;background:#fff!important;padding:16px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead{background:#0a2e73!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead span,.dashboardPage.ncsAdvancedDashboard .executivePulseLead strong,.dashboardPage.ncsAdvancedDashboard .executivePulseLead small{color:#fff!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric span{color:#7b62bd!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{color:#172b4d!important}.dashboardPage.ncsAdvancedDashboard .primaryKpis{gap:12px!important}.dashboardPage.ncsAdvancedDashboard :global(.businessKpi){min-height:118px!important;border-radius:15px!important;box-shadow:0 8px 20px rgba(20,42,82,.09)!important}.dashboardPage.ncsAdvancedDashboard .panel,.dashboardPage.ncsAdvancedDashboard .todayOwnerProfitPanel,.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel,.dashboardPage.ncsAdvancedDashboard .googleBusinessPanel,.dashboardPage.ncsAdvancedDashboard .quickActionsPanel,.dashboardPage.ncsAdvancedDashboard .visitorSummaryPanel{border:1px solid #e3e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 5px 18px rgba(20,42,82,.045)!important;color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .sectionHeader h2,.dashboardPage.ncsAdvancedDashboard .todayProfitHeader h2{color:#172b4d!important}.dashboardPage.ncsAdvancedDashboard .sectionHeader span,.dashboardPage.ncsAdvancedDashboard .todayProfitHeader span{color:#9a751d!important}.dashboardPage.ncsAdvancedDashboard .compactRow,.dashboardPage.ncsAdvancedDashboard .miniKpi,.dashboardPage.ncsAdvancedDashboard .todayProfitMetric,.dashboardPage.ncsAdvancedDashboard .profitMetricCard{border:1px solid #e9edf4!important;border-radius:10px!important;background:#f8f9fc!important;color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .compactRow strong,.dashboardPage.ncsAdvancedDashboard .miniKpi strong,.dashboardPage.ncsAdvancedDashboard .todayProfitMetric strong{color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .trendChart,.dashboardPage.ncsAdvancedDashboard .salesCandleStage{background:#f7f9fd!important;border:1px solid #e8edf5!important;border-radius:12px!important}
+        @media(max-width:1050px){.ncsOwnerHeader{flex-wrap:wrap}.ncsHeaderStatus{order:3;width:100%}.ncsModuleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.ncsWelcomePanel{grid-template-columns:minmax(0,1fr) 190px}}
+        @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard{padding:11px!important;gap:15px!important}.ncsOwnerHeader{padding:12px;gap:10px}.ncsBrandLockup{min-width:0}.ncsHeaderActions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ncsHeaderActions button,.ncsHeaderActions a{width:100%;box-sizing:border-box}.ncsWelcomePanel{grid-template-columns:1fr;padding:22px 18px;min-height:0}.ncsWelcomeAccent{display:none}.ncsWelcomeCopy h1{font-size:29px}.ncsWelcomeFacts{gap:7px}.ncsWelcomeFacts span{flex:1;min-width:110px}.ncsWelcomeFacts strong{font-size:14px}.ncsSectionHeading h2{font-size:19px}.ncsModuleGrid{grid-template-columns:1fr;gap:8px}.ncsModuleCard{min-height:76px;padding:12px}.dashboardPage.ncsAdvancedDashboard .executivePulseStrip{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardPage.ncsAdvancedDashboard .primaryKpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardPage.ncsAdvancedDashboard .analyticsGrid,.dashboardPage.ncsAdvancedDashboard .detailGrid,.dashboardPage.ncsAdvancedDashboard .commerceGrid{grid-template-columns:1fr!important}}
       `}</style>
     </div>
   );
