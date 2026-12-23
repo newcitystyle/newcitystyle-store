@@ -10842,8 +10842,6 @@ function EmptyState({
         }
 
       `}
-
-      `}
 </style>
     </div>
   );
