@@ -1213,17 +1213,8 @@ export default function AdminPage() {
   return (
 
     <main
-
-      style={{
-
-        minHeight: "100vh",
-
-        background: "#F8F4EC",
-
-        padding: "30px 20px 80px",
-
-      }}
-
+      className="ncs-main-command"
+      style={{ minHeight: "100vh", background: "#F8F4EC", padding: "30px 20px 80px" }}
     >
 
       <div
@@ -3663,6 +3654,28 @@ export default function AdminPage() {
 
         }
 
+        /* NCS MAIN ADMIN COMMAND CENTER */
+        main.ncs-main-command{color:#eaf2ff!important;background:radial-gradient(ellipse at 12% 0%,rgba(24,91,180,.32),transparent 34%),radial-gradient(ellipse at 88% 12%,rgba(212,175,55,.13),transparent 28%),linear-gradient(145deg,#050d1d 0%,#081a35 48%,#061225 100%)!important;padding:28px 22px 90px!important;position:relative;isolation:isolate}
+        main.ncs-main-command:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.17;background-image:linear-gradient(rgba(90,160,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(90,160,255,.14) 1px,transparent 1px);background-size:42px 42px}
+        main.ncs-main-command>div{max-width:1640px!important}
+        main.ncs-main-command>div>section{border:1px solid rgba(118,169,231,.22)!important;border-radius:22px!important;background:linear-gradient(145deg,rgba(16,38,70,.96),rgba(8,23,45,.98))!important;box-shadow:0 18px 48px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.045)!important;color:#eaf2ff!important}
+        main.ncs-main-command>div>section:first-child{min-height:245px;padding:38px!important;background:radial-gradient(circle at 82% 25%,rgba(30,117,220,.35),transparent 30%),linear-gradient(115deg,#07152e,#0b2d5b 58%,#102e55)!important;border:1px solid rgba(212,175,55,.42)!important;box-shadow:0 24px 65px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.1)!important}
+        main.ncs-main-command h1,main.ncs-main-command h2,main.ncs-main-command h3,main.ncs-main-command h4{color:#f4f8ff!important;letter-spacing:-.025em}
+        main.ncs-main-command p{color:#9fb5d2}
+        main.ncs-main-command>div>section:nth-child(2){background:transparent!important;border:0!important;box-shadow:none!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
+        main.ncs-main-command>div>section:nth-child(2)>div{background:linear-gradient(145deg,#102849,#0a1b34)!important;border:1px solid rgba(91,155,226,.3)!important;border-radius:18px!important;box-shadow:0 12px 30px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.05)!important;padding:23px!important;min-height:150px}
+        main.ncs-main-command>div>section:nth-child(2) h2{color:#f3c969!important;font-size:30px!important}
+        main.ncs-main-command>div>section:nth-child(2) p{color:#9eb4d0!important}
+        main.ncs-main-command a{transition:transform .18s ease,border-color .18s ease,background .18s ease}
+        main.ncs-main-command a:hover{transform:translateY(-2px);border-color:rgba(212,175,55,.65)!important}
+        main.ncs-main-command button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+        main.ncs-main-command table{color:#dce9fb!important}
+        main.ncs-main-command th{color:#f1c967!important;background:rgba(35,75,120,.42)!important}
+        main.ncs-main-command td{color:#c1d1e6!important;border-color:rgba(126,164,207,.16)!important}
+        main.ncs-main-command input,main.ncs-main-command select{background:#0b1e38!important;color:#edf5ff!important;border:1px solid rgba(118,169,231,.3)!important}
+        main.ncs-main-command img{border:1px solid rgba(135,177,228,.2)}
+        @media(max-width:900px){main.ncs-main-command>div>section:nth-child(2){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+        @media(max-width:560px){main.ncs-main-command{padding:14px 10px 60px!important}main.ncs-main-command>div>section:first-child{padding:23px 18px!important;min-height:0}main.ncs-main-command>div>section:nth-child(2){grid-template-columns:1fr 1fr!important;gap:9px!important}main.ncs-main-command>div>section:nth-child(2)>div{padding:14px!important;min-height:125px}main.ncs-main-command>div>section:nth-child(2) h2{font-size:22px!important}}
       `}</style>
 
     </main>
