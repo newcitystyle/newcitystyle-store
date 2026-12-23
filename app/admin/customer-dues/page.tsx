@@ -254,6 +254,8 @@ export default function CustomerDuesPage() {
 
   const [paymentAmount, setPaymentAmount] = useState(0);
 
+  const [paymentRequestId, setPaymentRequestId] = useState("");
+
   const [paymentMethod, setPaymentMethod] = useState("cash");
 
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -537,6 +539,8 @@ export default function CustomerDuesPage() {
     // or explicitly use the "Pay Full Due" helper button.
     setPaymentAmount(0);
 
+    setPaymentRequestId(globalThis.crypto.randomUUID());
+
     setPaymentMethod("cash");
 
     setReferenceNumber("");
@@ -623,21 +627,39 @@ export default function CustomerDuesPage() {
 
     try {
 
+      const requestId = paymentRequestId || globalThis.crypto.randomUUID();
+
+      if (!paymentRequestId) setPaymentRequestId(requestId);
+
+
+
       const { data, error } = await supabase.rpc(
 
-        "receive_customer_credit_payment",
+        "ncs_account_commit_v69",
 
         {
 
-          p_credit_account_id: paymentAccount.id,
+          p: {
 
-          p_amount: amount,
+            kind: "customer",
 
-          p_payment_method: paymentMethod,
+            requestId,
 
-          p_reference_number: referenceNumber.trim() || null,
+            accountId: String(paymentAccount.id),
 
-          p_notes: paymentNotes.trim() || null,
+            amount: amount.toFixed(2),
+
+            method: paymentMethod === "other" ? "unallocated" : paymentMethod,
+
+            reference: referenceNumber.trim(),
+
+            notes: paymentNotes.trim(),
+
+            expectedDue: currentBalance.toFixed(2),
+
+            phone: paymentAccount.customer_phone || null,
+
+          },
 
         },
 
@@ -651,21 +673,39 @@ export default function CustomerDuesPage() {
 
       const result = (data || {}) as {
 
-        success?: boolean;
+        ok?: boolean;
 
-        balance_after?: number;
+        error?: string;
+
+        due?: number | string;
 
         fully_settled?: boolean;
 
-        message?: string;
+        duplicate?: boolean;
 
       };
 
 
 
-      if (result.success === false) {
+      if (result.ok !== true) {
 
-        throw new Error(result.message || "Unable to save customer payment.");
+        const errorMessages: Record<string, string> = {
+
+          INVALID_PAYMENT: "Payment details are invalid. Check the amount and method.",
+
+          ACCOUNT_NOT_FOUND: "Customer account not found. Refresh the customer ledger.",
+
+          ACCOUNT_PHONE_MISMATCH: "Customer phone does not match this account. Refresh before saving.",
+
+          DUE_CHANGED_REFRESH: "Customer due changed. Refresh the ledger and enter the payment again.",
+
+          AMOUNT_EXCEEDS_DUE: "Payment is higher than the latest customer due.",
+
+          PAYMENT_ID_CONFLICT: "This payment attempt changed. Close and reopen Receive Payment, then try again.",
+
+        };
+
+        throw new Error(errorMessages[result.error || ""] || result.error || "Unable to save customer payment.");
 
       }
 
@@ -675,9 +715,11 @@ export default function CustomerDuesPage() {
 
         0,
 
-        toNumber(result.balance_after, currentBalance - amount),
+        toNumber(result.due, currentBalance - amount),
 
       );
+
+      const fullySettled = remainingDue <= 0.005;
 
 
 
@@ -815,13 +857,15 @@ export default function CustomerDuesPage() {
 
       setPaymentAmount(0);
 
+      setPaymentRequestId("");
+
       setReferenceNumber("");
 
       setPaymentNotes("");
 
 
 
-      const paymentSavedMessage = result.fully_settled
+      const paymentSavedMessage = fullySettled
 
         ? "Customer due fully settled successfully."
 
