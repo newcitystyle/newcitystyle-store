@@ -10777,7 +10777,6 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard .commerceGrid {grid-template-columns:1fr!important}
         }
 
-      `}
         /* Animated retail dashboard motion */
         @keyframes ncsFloatIn {from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
         @keyframes ncsSoftPulse {0%,100%{box-shadow:0 9px 22px rgba(10,46,115,.10)}50%{box-shadow:0 16px 32px rgba(10,46,115,.19)}}
@@ -10841,6 +10840,8 @@ function EmptyState({
         @media(prefers-reduced-motion:reduce) {
           .dashboardPage.ncsAdvancedDashboard * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
         }
+
+      `}
 
       `}
 </style>
