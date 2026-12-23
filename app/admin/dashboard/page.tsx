@@ -10331,6 +10331,144 @@ function EmptyState({
           .dashboardPage .heroActions button,
           .dashboardPage .heroActions a { transition:none !important; }
         }
+
+        /* NCS COMMAND DECK — full visual system replacement */
+        .dashboardPage.ncsAdvancedDashboard {
+          isolation:isolate !important; position:relative !important;
+          padding:clamp(12px,2vw,30px) !important; gap:18px !important;
+          color:#eaf2ff !important;
+          background:
+            radial-gradient(ellipse at 50% -15%,rgba(20,143,168,.22),transparent 42%),
+            radial-gradient(ellipse at 100% 30%,rgba(10,46,115,.32),transparent 34%),
+            linear-gradient(145deg,#050d1b 0%,#09172b 48%,#07101e 100%) !important;
+          min-height:100vh !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard:before {
+          content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+          opacity:.16; background-image:linear-gradient(rgba(127,180,220,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(127,180,220,.12) 1px,transparent 1px);
+          background-size:34px 34px;
+          mask-image:linear-gradient(to bottom,black,transparent 86%);
+        }
+        .dashboardPage.ncsAdvancedDashboard .hero {
+          min-height:230px !important; padding:clamp(22px,3vw,42px) !important;
+          border:1px solid rgba(212,175,55,.42) !important; border-radius:26px !important;
+          background:linear-gradient(115deg,rgba(5,17,38,.98),rgba(8,45,91,.94) 58%,rgba(5,83,91,.88)) !important;
+          box-shadow:0 28px 75px rgba(0,0,0,.35),inset 0 1px rgba(255,255,255,.12) !important;
+          overflow:hidden !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .hero h1 { color:#fff !important;font-size:clamp(34px,4vw,58px) !important;letter-spacing:-2px !important;font-weight:950 !important; }
+        .dashboardPage.ncsAdvancedDashboard .hero p { color:#b8cbe1 !important;font-size:14px !important;max-width:650px; }
+        .dashboardPage.ncsAdvancedDashboard .hero>div>span { color:#e5c76b !important;letter-spacing:2px !important;font-size:10px !important;font-weight:900 !important; }
+        .dashboardPage.ncsAdvancedDashboard .hero small { color:#9eb6ce !important; }
+        .dashboardPage.ncsAdvancedDashboard .heroActions button,
+        .dashboardPage.ncsAdvancedDashboard .heroActions a {
+          border:1px solid rgba(212,175,55,.42) !important;border-radius:12px !important;
+          background:rgba(255,255,255,.09) !important;color:#f5f8ff !important;
+          padding:12px 16px !important;min-height:44px !important;font-weight:850 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .heroActions .newBillButton {
+          background:linear-gradient(135deg,#d4af37,#f1d77e) !important;color:#10213a !important;border:0 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixField {
+          min-height:340px !important;border-radius:24px !important;
+          border:1px solid rgba(58,177,196,.35) !important;
+          background:linear-gradient(135deg,#071a32,#0a2b49 60%,#073b43) !important;
+          box-shadow:0 22px 60px rgba(0,0,0,.28) !important;overflow:hidden !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixHeader strong {color:#f4f8ff !important;font-size:22px !important;}
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixHeader span {color:#e2c66b !important;letter-spacing:2px !important;}
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixHeader small {color:#9bb4cc !important;}
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixCore {border:1px solid rgba(212,175,55,.7) !important;background:radial-gradient(circle at 35% 25%,#1d9bb0,#0a2e73 65%,#06162c) !important;box-shadow:0 0 0 10px rgba(36,174,185,.08),0 0 55px rgba(31,190,205,.3) !important;}
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixNode {border:1px solid rgba(163,207,229,.25) !important;background:rgba(8,24,46,.78) !important;backdrop-filter:blur(14px);box-shadow:0 15px 35px rgba(0,0,0,.25) !important;}
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixNode strong {color:#fff !important;}
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixNode b {color:#a9c5da !important;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseStrip {
+          display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:0 !important;
+          border:1px solid rgba(74,161,193,.32) !important;border-radius:22px !important;
+          background:linear-gradient(135deg,#0b1d34,#102b48) !important;
+          box-shadow:0 22px 55px rgba(0,0,0,.28) !important;overflow:hidden !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseLead,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric {
+          padding:20px !important;border-right:1px solid rgba(141,184,211,.13) !important;border-bottom:1px solid rgba(141,184,211,.13) !important;
+          background:transparent !important;min-width:0 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseLead>span,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric>span {color:#d8bb62 !important;font-size:9px !important;letter-spacing:1.5px !important;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseLead>strong {color:#f4f8ff !important;font-size:19px !important;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric>strong {color:#fff !important;font-size:clamp(18px,2vw,27px) !important;font-variant-numeric:tabular-nums;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small {color:#94aec7 !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis {display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:13px !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*,
+        .dashboardPage.ncsAdvancedDashboard .panel,
+        .dashboardPage.ncsAdvancedDashboard .todayOwnerProfitPanel,
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel,
+        .dashboardPage.ncsAdvancedDashboard .googleBusinessPanel,
+        .dashboardPage.ncsAdvancedDashboard .quickActionsPanel,
+        .dashboardPage.ncsAdvancedDashboard .visitorSummaryPanel {
+          color:#e9f2ff !important;border:1px solid rgba(91,155,191,.24) !important;border-radius:20px !important;
+          background:linear-gradient(145deg,rgba(14,34,57,.98),rgba(9,25,44,.98)) !important;
+          box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.045) !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* {padding:18px !important;min-height:112px !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis strong,
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis b {color:#fff !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis span,
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis small {color:#9db4cb !important;}
+        .dashboardPage.ncsAdvancedDashboard .analyticsGrid,
+        .dashboardPage.ncsAdvancedDashboard .detailGrid,
+        .dashboardPage.ncsAdvancedDashboard .commerceGrid {gap:16px !important;}
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader h2,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitHeader h2 {color:#f3f7ff !important;font-size:20px !important;}
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader span,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitHeader span {color:#d7b95b !important;letter-spacing:1.5px !important;}
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader p,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitHeader p {color:#9eb4ca !important;}
+        .dashboardPage.ncsAdvancedDashboard .compactRow,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric,
+        .dashboardPage.ncsAdvancedDashboard .miniKpi {
+          background:rgba(255,255,255,.045) !important;border:1px solid rgba(131,178,207,.13) !important;color:#edf5ff !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .compactRow strong,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard strong,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric strong,
+        .dashboardPage.ncsAdvancedDashboard .miniKpi strong {color:#fff !important;}
+        .dashboardPage.ncsAdvancedDashboard .compactRow span,
+        .dashboardPage.ncsAdvancedDashboard .compactRow small,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard small,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric small {color:#9eb4ca !important;}
+        .dashboardPage.ncsAdvancedDashboard .trendChart,
+        .dashboardPage.ncsAdvancedDashboard .salesCandleStage {background-color:#08192d !important;border-radius:15px !important;}
+        .dashboardPage.ncsAdvancedDashboard .trendValue,
+        .dashboardPage.ncsAdvancedDashboard .trendColumn span {color:#b9cce0 !important;}
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric span,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard span {color:#d7bf72 !important;}
+        .dashboardPage.ncsAdvancedDashboard a {color:#82d5e1;}
+        .dashboardPage.ncsAdvancedDashboard .panel a,
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader a {color:#e5c76b !important;}
+        .dashboardPage.ncsAdvancedDashboard select {background:#102b48 !important;color:#f2f7ff !important;border:1px solid rgba(133,190,218,.3) !important;border-radius:10px !important;padding:9px 12px !important;}
+        .dashboardPage.ncsAdvancedDashboard button {cursor:pointer;}
+        .dashboardPage.ncsAdvancedDashboard .error,
+        .dashboardPage.ncsAdvancedDashboard [role="alert"] {color:#ffb6a9 !important;}
+        @media(max-width:1000px) {
+          .dashboardPage.ncsAdvancedDashboard .executivePulseStrip {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+          .dashboardPage.ncsAdvancedDashboard .primaryKpis {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+        }
+        @media(max-width:680px) {
+          .dashboardPage.ncsAdvancedDashboard {padding:10px !important;gap:12px !important;}
+          .dashboardPage.ncsAdvancedDashboard .hero {min-height:0 !important;padding:22px 17px !important;border-radius:19px !important;}
+          .dashboardPage.ncsAdvancedDashboard .hero h1 {font-size:32px !important;}
+          .dashboardPage.ncsAdvancedDashboard .executivePulseStrip {grid-template-columns:1fr 1fr !important;}
+          .dashboardPage.ncsAdvancedDashboard .executivePulseLead,
+          .dashboardPage.ncsAdvancedDashboard .executivePulseMetric {padding:13px !important;}
+          .dashboardPage.ncsAdvancedDashboard .primaryKpis {grid-template-columns:1fr 1fr !important;gap:9px !important;}
+          .dashboardPage.ncsAdvancedDashboard .primaryKpis>* {padding:13px !important;min-height:95px !important;}
+          .dashboardPage.ncsAdvancedDashboard .analyticsGrid,
+          .dashboardPage.ncsAdvancedDashboard .detailGrid,
+          .dashboardPage.ncsAdvancedDashboard .commerceGrid {grid-template-columns:1fr !important;}
+          .dashboardPage.ncsAdvancedDashboard .ncsMatrixField {min-height:0 !important;border-radius:19px !important;}
+        }
       `}</style>
     </div>
   );
