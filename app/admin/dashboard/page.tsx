@@ -2133,86 +2133,18 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      <section className="ncsMatrixField" aria-label="NEW CITY STYLE business matrix navigation">
-        <div className="ncsMatrixBackdrop" aria-hidden="true">
-          <span className="ncsMatrixRing ncsMatrixRingOne" />
-          <span className="ncsMatrixRing ncsMatrixRingTwo" />
-          <span className="ncsMatrixAxis ncsMatrixAxisX" />
-          <span className="ncsMatrixAxis ncsMatrixAxisY" />
+      <section className="ncsBusinessShortcuts" aria-label="NEW CITY STYLE business shortcuts">
+        <div className="ncsShortcutsHeading">
+          <div><span>QUICK ACCESS</span><h2>మీ వ్యాపార నియంత్రణ</h2><p>రోజువారీ పనులకు అవసరమైన విభాగాలు</p></div>
+          <span className="ncsLivePill"><i /> LIVE BUSINESS</span>
         </div>
-
-        <div className="ncsMatrixHeader">
-          <div>
-            <span>NCS MATRIX • LIVE OPERATIONS</span>
-            <strong>Business Control Field</strong>
-          </div>
-          <small>Open a core space without losing the dashboard context</small>
-        </div>
-
-        <div className="ncsMatrixStage">
-          <Link href="/admin/pos" className="ncsMatrixNode ncsMatrixNodeSales">
-            <span className="ncsMatrixNodeIcon">₹</span>
-            <div>
-              <small>SALES CORE</small>
-              <strong>Billing / POS</strong>
-              <b>{formatCurrency(business.todaySales)} today</b>
-            </div>
-          </Link>
-
-          <Link href="/admin/stock-intelligence" className="ncsMatrixNode ncsMatrixNodeStock">
-            <span className="ncsMatrixNodeIcon">▦</span>
-            <div>
-              <small>STOCK CORE</small>
-              <strong>Inventory</strong>
-              <b>{dashboardStats.lowStockProducts} low-stock alert(s)</b>
-            </div>
-          </Link>
-
-          <Link href="/admin/customer-dues" className="ncsMatrixNode ncsMatrixNodeCustomer">
-            <span className="ncsMatrixNodeIcon">◎</span>
-            <div>
-              <small>CUSTOMER CORE</small>
-              <strong>Dues & Customers</strong>
-              <b>{formatCurrency(business.totalReceivable)} receivable</b>
-            </div>
-          </Link>
-
-          <div className="ncsMatrixCore">
-            <span className="ncsMatrixCorePulse" aria-hidden="true" />
-            <small>NEW CITY STYLE</small>
-            <strong>NCS CORE</strong>
-            <p>SALES • STOCK • CASH • WEB</p>
-            <div className="ncsMatrixCoreStatus">
-              <i /> LIVE
-            </div>
-          </div>
-
-          <Link href="/admin/cash-bank-book" className="ncsMatrixNode ncsMatrixNodeFinance">
-            <span className="ncsMatrixNodeIcon">◫</span>
-            <div>
-              <small>MONEY CORE</small>
-              <strong>Cash & Bank</strong>
-              <b>{formatCurrency(business.cashBalance + business.digitalBalance)} position</b>
-            </div>
-          </Link>
-
-          <Link href="/admin/profit-intelligence" className="ncsMatrixNode ncsMatrixNodeProfit">
-            <span className="ncsMatrixNodeIcon">↗</span>
-            <div>
-              <small>PROFIT CORE</small>
-              <strong>Profit Intelligence</strong>
-              <b>{formatCurrency(todayOwnerProfit.actualProfit)} tracked</b>
-            </div>
-          </Link>
-
-          <Link href="/admin/analytics/visitors" className="ncsMatrixNode ncsMatrixNodeWeb">
-            <span className="ncsMatrixNodeIcon">◇</span>
-            <div>
-              <small>WEB CORE</small>
-              <strong>Visitor Intelligence</strong>
-              <b>{todayTraffic.uniqueVisitors} visitor(s) today</b>
-            </div>
-          </Link>
+        <div className="ncsShortcutGrid">
+          <Link href="/admin/pos" className="ncsShortcut sales"><span className="ncsShortcutIcon">₹</span><span><small>SALES & BILLING</small><strong>బిల్లింగ్ / POS</strong><em>{formatCurrency(business.todaySales)} ఈరోజు అమ్మకాలు</em></span><b>↗</b></Link>
+          <Link href="/admin/stock-intelligence" className="ncsShortcut stock"><span className="ncsShortcutIcon">▦</span><span><small>INVENTORY</small><strong>స్టాక్ వివరాలు</strong><em>{dashboardStats.lowStockProducts} తక్కువ స్టాక్ హెచ్చరికలు</em></span><b>↗</b></Link>
+          <Link href="/admin/customer-dues" className="ncsShortcut customers"><span className="ncsShortcutIcon">◎</span><span><small>CUSTOMER ACCOUNTS</small><strong>కస్టమర్ బాకీలు</strong><em>{formatCurrency(business.totalReceivable)} రావాల్సిన మొత్తం</em></span><b>↗</b></Link>
+          <Link href="/admin/cash-bank-book" className="ncsShortcut money"><span className="ncsShortcutIcon">▤</span><span><small>CASH & BANK</small><strong>నగదు / బ్యాంక్</strong><em>{formatCurrency(business.cashBalance + business.digitalBalance)} ప్రస్తుత నిల్వ</em></span><b>↗</b></Link>
+          <Link href="/admin/profit-intelligence" className="ncsShortcut profit"><span className="ncsShortcutIcon">↗</span><span><small>PROFIT TRACKING</small><strong>లాభాల విశ్లేషణ</strong><em>{formatCurrency(todayOwnerProfit.actualProfit)} నమోదైన లాభం</em></span><b>↗</b></Link>
+          <Link href="/admin/analytics/visitors" className="ncsShortcut web"><span className="ncsShortcutIcon">◇</span><span><small>ONLINE STORE</small><strong>వెబ్‌సైట్ సందర్శకులు</strong><em>{todayTraffic.uniqueVisitors} ఈరోజు సందర్శకులు</em></span><b>↗</b></Link>
         </div>
       </section>
 
@@ -10634,7 +10566,131 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard .commerceGrid {grid-template-columns:1fr !important;}
           .dashboardPage.ncsAdvancedDashboard .ncsMatrixField {min-height:0 !important;border-radius:19px !important;}
         }
-              `}</style>
+        
+        /* NCS BUSINESS DASHBOARD — clean retail-first visual redesign */
+        .dashboardPage.ncsAdvancedDashboard {
+          background:linear-gradient(180deg,#f4f7ff 0%,#f8f9fc 42%,#f5f7fb 100%) !important;
+          color:#172554 !important;padding:26px !important;gap:22px !important;
+          font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard:before {display:none !important;}
+        .dashboardPage.ncsAdvancedDashboard .hero {
+          min-height:190px !important;padding:30px 34px !important;border:0 !important;border-radius:24px !important;
+          background:linear-gradient(112deg,#082d73 0%,#1748a8 48%,#6845c5 100%) !important;
+          box-shadow:0 18px 42px rgba(28,61,139,.18) !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .hero:before,
+        .dashboardPage.ncsAdvancedDashboard .hero:after {display:none !important;}
+        .dashboardPage.ncsAdvancedDashboard .hero h1 {font-size:clamp(30px,3.2vw,44px) !important;letter-spacing:-1.2px !important;font-weight:850 !important;}
+        .dashboardPage.ncsAdvancedDashboard .hero p {font-size:14px !important;color:#e2eaff !important;}
+        .dashboardPage.ncsAdvancedDashboard .hero>div>span {color:#ffdf83 !important;letter-spacing:1.6px !important;}
+        .dashboardPage.ncsAdvancedDashboard .heroActions {gap:9px !important;}
+        .dashboardPage.ncsAdvancedDashboard .heroActions button,
+        .dashboardPage.ncsAdvancedDashboard .heroActions a {
+          border:1px solid rgba(255,255,255,.28) !important;border-radius:11px !important;
+          background:rgba(255,255,255,.13) !important;color:#fff !important;padding:10px 14px !important;
+          box-shadow:none !important;font-weight:750 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .heroActions .newBillButton {
+          background:#ffd56a !important;color:#172554 !important;border:0 !important;
+          box-shadow:0 7px 18px rgba(20,25,70,.18) !important;
+        }
+        .ncsBusinessShortcuts {background:transparent !important;display:grid;gap:14px;}
+        .ncsShortcutsHeading {display:flex;align-items:end;justify-content:space-between;gap:12px;padding:0 2px;}
+        .ncsShortcutsHeading>div {display:grid;gap:4px;}
+        .ncsShortcutsHeading>div>span {font-size:10px;font-weight:900;letter-spacing:1.8px;color:#7555c7;}
+        .ncsShortcutsHeading h2 {margin:0;color:#172554;font-size:22px;font-weight:850;letter-spacing:-.5px;}
+        .ncsShortcutsHeading p {margin:0;color:#71809b;font-size:12px;}
+        .ncsLivePill {display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #dce8e4;border-radius:999px;background:#f0faf5;color:#167653;font-size:10px;font-weight:850;letter-spacing:.6px;white-space:nowrap;}
+        .ncsLivePill i {width:7px;height:7px;border-radius:50%;background:#16a36a;box-shadow:0 0 0 4px #d7f3e5;}
+        .ncsShortcutGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+        .ncsShortcut {
+          min-width:0;display:flex;align-items:center;gap:13px;padding:17px 16px;
+          border:1px solid #e4e9f4;border-radius:17px;background:#fff;text-decoration:none !important;
+          box-shadow:0 5px 18px rgba(28,45,90,.045);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+        }
+        .ncsShortcut:hover {transform:translateY(-3px);border-color:#c9d5f5;box-shadow:0 13px 28px rgba(28,45,90,.10);}
+        .ncsShortcutIcon {width:45px;height:45px;flex:0 0 45px;display:grid;place-items:center;border-radius:13px;font-size:21px;font-weight:900;background:#edf2ff;color:#3156bc;}
+        .ncsShortcut>span:nth-child(2) {min-width:0;display:grid;gap:3px;}
+        .ncsShortcut small {font-size:9px;letter-spacing:1px;font-weight:900;color:#8792aa;}
+        .ncsShortcut strong {font-size:15px;color:#172554;font-weight:850;}
+        .ncsShortcut em {font-style:normal;font-size:11px;color:#6f7d97;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .ncsShortcut>b {margin-left:auto;color:#a1abc0;font-size:17px;}
+        .ncsShortcut.stock .ncsShortcutIcon {background:#e9f8f1;color:#15966b;}
+        .ncsShortcut.customers .ncsShortcutIcon {background:#fff0f5;color:#d34f88;}
+        .ncsShortcut.money .ncsShortcutIcon {background:#fff6e7;color:#c58a27;}
+        .ncsShortcut.profit .ncsShortcutIcon {background:#e9f8fb;color:#14899a;}
+        .ncsShortcut.web .ncsShortcutIcon {background:#f1edff;color:#7952c8;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseStrip {
+          border:1px solid #e5eaf4 !important;border-radius:18px !important;background:#fff !important;
+          box-shadow:0 6px 22px rgba(28,45,90,.045) !important;overflow:hidden !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseLead,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric {padding:18px !important;border-color:#edf0f6 !important;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseLead>span,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric>span {color:#7b62bd !important;font-size:9px !important;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseLead>strong,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric>strong {color:#172554 !important;}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit>strong {color:#07865f !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis {gap:13px !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*,
+        .dashboardPage.ncsAdvancedDashboard .panel,
+        .dashboardPage.ncsAdvancedDashboard .todayOwnerProfitPanel,
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel,
+        .dashboardPage.ncsAdvancedDashboard .googleBusinessPanel,
+        .dashboardPage.ncsAdvancedDashboard .quickActionsPanel,
+        .dashboardPage.ncsAdvancedDashboard .visitorSummaryPanel {
+          color:#172554 !important;border:1px solid #e5eaf4 !important;border-radius:17px !important;
+          background:#fff !important;box-shadow:0 6px 22px rgba(28,45,90,.045) !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* {padding:17px !important;min-height:108px !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after {width:4px !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis strong,
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis b {color:#172554 !important;}
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis span,
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis small {color:#77839a !important;}
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader h2,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitHeader h2 {color:#172554 !important;}
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader span,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitHeader span {color:#7654c8 !important;}
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader p,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitHeader p {color:#77839a !important;}
+        .dashboardPage.ncsAdvancedDashboard .compactRow,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric,
+        .dashboardPage.ncsAdvancedDashboard .miniKpi {
+          background:#f7f8fc !important;border:1px solid #e9edf5 !important;color:#172554 !important;border-radius:12px !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .compactRow strong,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard strong,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric strong,
+        .dashboardPage.ncsAdvancedDashboard .miniKpi strong {color:#172554 !important;}
+        .dashboardPage.ncsAdvancedDashboard .compactRow span,
+        .dashboardPage.ncsAdvancedDashboard .compactRow small,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard small,
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric small {color:#78849a !important;}
+        .dashboardPage.ncsAdvancedDashboard .trendChart,
+        .dashboardPage.ncsAdvancedDashboard .salesCandleStage {background:#f5f7fc !important;border:1px solid #e6ebf4 !important;border-radius:14px !important;}
+        .dashboardPage.ncsAdvancedDashboard .trendValue,
+        .dashboardPage.ncsAdvancedDashboard .trendColumn span {color:#52617d !important;}
+        .dashboardPage.ncsAdvancedDashboard .todayProfitMetric span,
+        .dashboardPage.ncsAdvancedDashboard .profitMetricCard span {color:#7654c8 !important;}
+        .dashboardPage.ncsAdvancedDashboard a {color:#3156bc;}
+        .dashboardPage.ncsAdvancedDashboard .panel a,
+        .dashboardPage.ncsAdvancedDashboard .sectionHeader a {color:#5c48b6 !important;}
+        .dashboardPage.ncsAdvancedDashboard select {background:#fff !important;color:#172554 !important;border:1px solid #dce3ef !important;border-radius:9px !important;}
+        @media(max-width:1000px) {.ncsShortcutGrid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+        @media(max-width:680px) {
+          .dashboardPage.ncsAdvancedDashboard {padding:12px !important;gap:15px !important;}
+          .dashboardPage.ncsAdvancedDashboard .hero {min-height:0 !important;padding:22px 18px !important;}
+          .dashboardPage.ncsAdvancedDashboard .hero h1 {font-size:30px !important;}
+          .ncsShortcutsHeading h2 {font-size:19px;}
+          .ncsShortcutGrid {grid-template-columns:1fr;gap:9px;}
+          .ncsShortcut {padding:13px;border-radius:14px;}
+          .dashboardPage.ncsAdvancedDashboard .executivePulseStrip {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+          .dashboardPage.ncsAdvancedDashboard .primaryKpis {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+        }
+      `}</style>
     </div>
   );
 }
