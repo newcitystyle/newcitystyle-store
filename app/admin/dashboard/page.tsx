@@ -176,12 +176,12 @@ type GoogleBusinessStatus = {
 type AppDownloadDay = {
   key: string;
   label: string;
-  డౌన్‌లోడ్లు: number;
+  downloads: number;
 };
 
 type AppDownloadSource = {
   source: string;
-  డౌన్‌లోడ్లు: number;
+  downloads: number;
 };
 
 type AppDownloadStats = {
@@ -665,7 +665,7 @@ export default function AdminDashboardPage() {
       }));
 
       try {
-        const response = await fetch("/api/admin/app-డౌన్‌లోడ్లు/stats", {
+        const response = await fetch("/api/admin/app-downloads/stats", {
           method: "GET",
           cache: "no-store",
         });
@@ -742,7 +742,7 @@ export default function AdminDashboardPage() {
         (productIdentityResult.data || []) as ProfitProductIdentityRow[],
       );
     } catch (error) {
-      console.info("Unable to load లాభాల విశ్లేషణ summary:", error);
+      console.info("Unable to load Profit Intelligence summary:", error);
       setProfitVariantRows([]);
       setProfitVariantIdentityRows([]);
       setProfitProductIdentityRows([]);
@@ -1859,7 +1859,7 @@ export default function AdminDashboardPage() {
   const stockInvestment = dashboardProfitSummary.stockInvestment;
 
   const maximumDailyDownloads = Math.max(
-    ...appDownloads.daily.map((day) => day.డౌన్‌లోడ్లు),
+    ...appDownloads.daily.map((day) => day.downloads),
     1,
   );
 
@@ -2065,34 +2065,34 @@ export default function AdminDashboardPage() {
         <div className="ncsHeaderActions">
           <button type="button" className={refreshing ? "refreshButton refreshing" : "refreshButton"} onClick={() => { void loadDashboard(true); void loadGoogleBusinessStatus(true); void loadAppDownloadStats(true); void loadProfitSummary(); void loadTodayOwnerProfit(); }} disabled={refreshing}>{refreshing ? "Refreshing…" : "↻ Refresh"}</button>
           <Link href="/admin/pos" className="newBillButton">＋ Create Bill</Link>
-          <button type="button" className="detailsToggleButton" onClick={() => setShowDashboardDetails((current) => !current)} aria-expanded={showDashboardDetails}>{showDashboardDetails ? "తక్కువ వివరాలు" : "పూర్తి వివరాలు"}</button>
-          <button type="button" className="ncsLogoutButton" onClick={handleLogout}>లాగ్ అవుట్</button>
+          <button type="button" className="detailsToggleButton" onClick={() => setShowDashboardDetails((current) => !current)} aria-expanded={showDashboardDetails}>{showDashboardDetails ? "Less detail" : "Full detail"}</button>
+          <button type="button" className="ncsLogoutButton" onClick={handleLogout}>Sign out</button>
         </div>
       </header>
 
       <section className="ncsWelcomePanel">
         <div className="ncsWelcomeCopy">
-          <span className="ncsEyebrow">యజమాని సమీక్ష</span>
-          <h1>మీ దుకాణం — ఒక్క చూపులో</h1>
-          <p>అమ్మకాలు, నిల్వలు, కస్టమర్ బాకీలు, వ్యాపార పనితీరు — అన్నీ ఒకేచోట.</p>
+          <span className="ncsEyebrow">OWNER’S OVERVIEW</span>
+          <h1>Your store, at a glance.</h1>
+          <p>Sales, stock, customer accounts and store performance — together in one clear view.</p>
           <div className="ncsWelcomeFacts">
-            <span><b>ఈరోజు అమ్మకాలు</b><strong>{formatCurrency(business.todaySales)}</strong></span>
-            <span><b>కస్టమర్ల నుంచి రావాల్సినవి</b><strong>{formatCurrency(business.totalReceivable)}</strong></span>
-            <span><b>తక్కువ నిల్వ హెచ్చరికలు</b><strong>{dashboardStats.lowStockProducts}</strong></span>
+            <span><b>Today’s sales</b><strong>{formatCurrency(business.todaySales)}</strong></span>
+            <span><b>Customer receivables</b><strong>{formatCurrency(business.totalReceivable)}</strong></span>
+            <span><b>Low-stock alerts</b><strong>{dashboardStats.lowStockProducts}</strong></span>
           </div>
         </div>
         <div className="ncsWelcomeAccent" aria-hidden="true"><div className="ncsAccentRing" /><div className="ncsAccentCore">NCS</div><span>STYLE FOR EVERY FAMILY</span></div>
       </section>
 
       <section className="ncsModuleSection" aria-label="Store management modules">
-        <div className="ncsSectionHeading"><div><span className="ncsEyebrow">వ్యాపార విభాగాలు</span><h2>మీ వ్యాపార నిర్వహణ</h2><p>రోజువారీ పనుల కోసం కావాల్సిన విభాగాన్ని ఎంచుకోండి.</p></div><span className="ncsSectionNote">6 KEY వ్యాపార విభాగాలుS</span></div>
+        <div className="ncsSectionHeading"><div><span className="ncsEyebrow">WORKSPACE</span><h2>Manage your business</h2><p>Open a workspace to continue your daily operations.</p></div><span className="ncsSectionNote">6 KEY WORKSPACES</span></div>
         <div className="ncsModuleGrid">
-          <Link href="/admin/pos" className="ncsModuleCard moduleSales"><span className="ncsModuleIcon">₹</span><span className="ncsModuleText"><small>01 · అమ్మకాలు</small><strong>అమ్మకాలు / బిల్లింగ్</strong><em>{formatCurrency(business.todaySales)} ఈరోజు అమ్మకాలు</em></span><b>↗</b></Link>
-          <Link href="/admin/stock-intelligence" className="ncsModuleCard moduleStock"><span className="ncsModuleIcon">▦</span><span className="ncsModuleText"><small>02 · స్టాక్</small><strong>స్టాక్ నియంత్రణ</strong><em>{dashboardStats.lowStockProducts} తక్కువ స్టాక్ హెచ్చరికలు</em></span><b>↗</b></Link>
-          <Link href="/admin/customer-dues" className="ncsModuleCard moduleCustomers"><span className="ncsModuleIcon">◎</span><span className="ncsModuleText"><small>03 · కస్టమర్ బాకీలు</small><strong>కస్టమర్ ఖాతాలు</strong><em>{formatCurrency(business.totalReceivable)} రావాల్సిన బాకీ</em></span><b>↗</b></Link>
-          <Link href="/admin/cash-bank-book" className="ncsModuleCard moduleFinance"><span className="ncsModuleIcon">▤</span><span className="ncsModuleText"><small>04 · ఆర్థికం</small><strong>నగదు / బ్యాంక్</strong><em>{formatCurrency(business.cashBalance + business.digitalBalance)} అందుబాటులో ఉన్న మొత్తం</em></span><b>↗</b></Link>
-          <Link href="/admin/profit-intelligence" className="ncsModuleCard moduleProfit"><span className="ncsModuleIcon">↗</span><span className="ncsModuleText"><small>05 · లాభనష్టాలు</small><strong>లాభాల విశ్లేషణ</strong><em>{formatCurrency(todayOwnerProfit.actualProfit)} నమోదైన లాభం</em></span><b>↗</b></Link>
-          <Link href="/admin/analytics/visitors" className="ncsModuleCard moduleOnline"><span className="ncsModuleIcon">◇</span><span className="ncsModuleText"><small>06 · ఆన్‌లైన్ స్టోర్</small><strong>ఆన్‌లైన్ దుకాణం</strong><em>{todayTraffic.uniqueVisitors} ఈరోజు సందర్శకులు</em></span><b>↗</b></Link>
+          <Link href="/admin/pos" className="ncsModuleCard moduleSales"><span className="ncsModuleIcon">₹</span><span className="ncsModuleText"><small>01 · TRANSACTIONS</small><strong>Sales & Billing</strong><em>{formatCurrency(business.todaySales)} sales today</em></span><b>↗</b></Link>
+          <Link href="/admin/stock-intelligence" className="ncsModuleCard moduleStock"><span className="ncsModuleIcon">▦</span><span className="ncsModuleText"><small>02 · INVENTORY</small><strong>Stock Control</strong><em>{dashboardStats.lowStockProducts} low-stock alerts</em></span><b>↗</b></Link>
+          <Link href="/admin/customer-dues" className="ncsModuleCard moduleCustomers"><span className="ncsModuleIcon">◎</span><span className="ncsModuleText"><small>03 · RECEIVABLES</small><strong>Customer Accounts</strong><em>{formatCurrency(business.totalReceivable)} outstanding</em></span><b>↗</b></Link>
+          <Link href="/admin/cash-bank-book" className="ncsModuleCard moduleFinance"><span className="ncsModuleIcon">▤</span><span className="ncsModuleText"><small>04 · FINANCE</small><strong>Cash & Bank</strong><em>{formatCurrency(business.cashBalance + business.digitalBalance)} available balance</em></span><b>↗</b></Link>
+          <Link href="/admin/profit-intelligence" className="ncsModuleCard moduleProfit"><span className="ncsModuleIcon">↗</span><span className="ncsModuleText"><small>05 · PERFORMANCE</small><strong>Profit Intelligence</strong><em>{formatCurrency(todayOwnerProfit.actualProfit)} tracked profit</em></span><b>↗</b></Link>
+          <Link href="/admin/analytics/visitors" className="ncsModuleCard moduleOnline"><span className="ncsModuleIcon">◇</span><span className="ncsModuleText"><small>06 · E-COMMERCE</small><strong>Online Store</strong><em>{todayTraffic.uniqueVisitors} visitors today</em></span><b>↗</b></Link>
         </div>
       </section>
 
@@ -2564,51 +2564,51 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="executivePulseMetric">
-          <span>ఈరోజు అమ్మకాలు</span>
+          <span>TODAY SALES</span>
           <strong>{formatCurrency(business.todaySales)}</strong>
-          <small>{business.todayBills} లావాదేవీలు</small>
+          <small>{business.todayBills} transaction(s)</small>
         </div>
 
         <div className="executivePulseMetric profit">
-          <span>నిజమైన లాభం</span>
+          <span>ACTUAL PROFIT</span>
           <strong>{formatCurrency(todayOwnerProfit.actualProfit)}</strong>
-          <small>{todayOwnerProfit.margin.toFixed(1)}% నమోదైన లాభ శాతం</small>
+          <small>{todayOwnerProfit.margin.toFixed(1)}% tracked margin</small>
         </div>
 
         <div className="executivePulseMetric money">
-          <span>నగదు నిల్వ స్థితి</span>
+          <span>MONEY POSITION</span>
           <strong>
             {formatCurrency(
               business.cashBalance + business.digitalBalance,
             )}
           </strong>
-          <small>నగదు + డిజిటల్ మొత్తం (అంచనా)</small>
+          <small>Cash + digital estimate</small>
         </div>
 
         <div className="executivePulseMetric receivable">
-          <span>కస్టమర్ బాకీలు</span>
+          <span>CUSTOMER DUES</span>
           <strong>{formatCurrency(business.totalReceivable)}</strong>
           <small>
             {creditAccounts.filter((account) =>
               toNumber(account.current_balance) > 0,
-            ).length} మంది కస్టమర్ల బాకీ
+            ).length} customers pending
           </small>
         </div>
 
         <div className="executivePulseMetric payable">
-          <span>సరఫరాదారులకు చెల్లించాల్సినవి</span>
+          <span>SUPPLIER PAYABLE</span>
           <strong>{formatCurrency(business.totalPayable)}</strong>
           <small>
             {suppliers.filter((supplier) =>
               toNumber(supplier.current_balance) > 0,
-            ).length} మంది సరఫరాదారుల బాకీ
+            ).length} suppliers pending
           </small>
         </div>
 
         <div className="executivePulseMetric orders">
-          <span>ఆన్‌లైన్ ఆర్డర్లు</span>
+          <span>ONLINE ORDERS</span>
           <strong>{dashboardStats.pendingOrders}</strong>
-          <small>పూర్తి చేయాల్సిన ఆర్డర్లు</small>
+          <small>Pending fulfilment</small>
         </div>
 
         <div
@@ -2678,7 +2678,7 @@ export default function AdminDashboardPage() {
               (account) =>
                 toNumber(account.current_balance) > 0,
             ).length
-          } మంది కస్టమర్ల బాకీ`}
+          } customers pending`}
           tone="green"
         />
         <BusinessKpi
@@ -2690,7 +2690,7 @@ export default function AdminDashboardPage() {
               (supplier) =>
                 toNumber(supplier.current_balance) > 0,
             ).length
-          } మంది సరఫరాదారుల బాకీ`}
+          } suppliers pending`}
           tone="red"
         />
       </section>
@@ -2723,7 +2723,7 @@ export default function AdminDashboardPage() {
         ) : (
           <div className="todayProfitGrid">
             <div className="todayProfitMetric heroMetric">
-              <span>నిజమైన లాభం</span>
+              <span>ACTUAL PROFIT</span>
               <strong
                 className={
                   todayOwnerProfit.actualProfit < 0
@@ -2822,10 +2822,10 @@ export default function AdminDashboardPage() {
         <div className="profitGlow" aria-hidden="true" />
         <div className="sectionHeader profitHeader">
           <div>
-            <span>లాభాల విశ్లేషణ</span>
-            <h2>ఏ వస్తువులు నిజంగా లాభం ఇస్తున్నాయో తెలుసుకోండి</h2>
+            <span>PROFIT INTELLIGENCE</span>
+            <h2>Know What Is Actually Making Money</h2>
             <p className="profitSubtitle">
-              నమోదైన స్టాక్ అమ్మకపు విలువ నుంచి కొనుగోలు ధర తీసివేసి లాభం లెక్కించబడుతుంది. MRP, క్విక్ ఐటమ్స్ ఇందులో ఉండవు.
+              Profit uses only registered stock: actual sold value minus purchase cost. MRP and Quick Items are excluded.
             </p>
           </div>
 
@@ -2833,44 +2833,44 @@ export default function AdminDashboardPage() {
             href="/admin/profit-intelligence"
             className="profitOpenButton"
           >
-            Open లాభాల విశ్లేషణ →
+            Open Profit Intelligence →
           </Link>
         </div>
 
         {profitSummaryLoading ? (
           <div className="profitLoading">
-            ప్రస్తుత లాభాల వివరాలు తెస్తున్నాం...
+            Reading live profit intelligence...
           </div>
         ) : (
           <div className="profitDashboardGrid">
             <div className="profitMetricCard">
-              <span>30 రోజుల అమ్మకాలు</span>
+              <span>30 DAY REVENUE</span>
               <strong>{formatCurrency(profitRevenue30d)}</strong>
-              <small>నమోదైన స్టాక్ అమ్మకాలు • క్విక్ ఐటమ్స్ మినహాయింపు</small>
+              <small>Actual registered-stock sales • Quick Items excluded</small>
             </div>
 
             <div className="profitMetricCard highlight">
-              <span>మొత్తం లాభం</span>
+              <span>GROSS PROFIT</span>
               <strong>{formatCurrency(grossProfit30d)}</strong>
-              <small>అమ్మకపు విలువ నుంచి కొనుగోలు ధర తీసివేసిన మొత్తం</small>
+              <small>Actual sold value minus purchase cost</small>
             </div>
 
             <div className="profitMetricCard">
-              <span>లాభ శాతం</span>
+              <span>GROSS MARGIN</span>
               <strong>{profitMargin30d.toFixed(1)}%</strong>
-              <small>నమోదైన అమ్మకాలపై లాభ శాతం</small>
+              <small>Profit efficiency across tracked sales</small>
             </div>
 
             <div className="profitMetricCard warning">
-              <span>స్టాక్‌లో నిలిచిపోయిన డబ్బు</span>
+              <span>MONEY BLOCKED</span>
               <strong>{formatCurrency(blockedMoney)}</strong>
-              <small>నెమ్మదిగా అమ్ముడవుతున్న స్టాక్‌లో ఉన్న పెట్టుబడి</small>
+              <small>Capital sitting in slow / dead stock</small>
             </div>
 
             <div className="profitMetricCard">
-              <span>స్టాక్ పెట్టుబడి</span>
+              <span>STOCK INVESTMENT</span>
               <strong>{formatCurrency(stockInvestment)}</strong>
-              <small>ప్రస్తుతం స్టాక్‌లో ఉన్న మొత్తం పెట్టుబడి</small>
+              <small>Total inventory investment currently tracked</small>
             </div>
           </div>
         )}
@@ -2879,10 +2879,10 @@ export default function AdminDashboardPage() {
       <section className="appDownloadsPanel">
         <div className="sectionHeader">
           <div>
-            <span>ఆండ్రాయిడ్ యాప్ • ప్రత్యక్ష సమాచారం</span>
-            <h2>NEW CITY STYLE యాప్ డౌన్‌లోడ్లు</h2>
+            <span>ANDROID APP • LIVE</span>
+            <h2>NEW CITY STYLE App Downloads</h2>
             <p className="appDownloadsSubtitle">
-              newcitystyle.store/app నుంచి యాప్ డౌన్‌లోడ్ వివరాలు.
+              Official APK download activity from newcitystyle.store/app.
             </p>
           </div>
 
@@ -2893,38 +2893,38 @@ export default function AdminDashboardPage() {
             disabled={appDownloads.refreshing}
           >
             {appDownloads.refreshing
-              ? "రిఫ్రెష్ అవుతోంది..."
-              : "↻ డౌన్‌లోడ్ వివరాలు రిఫ్రెష్"}
+              ? "Refreshing..."
+              : "↻ Refresh Downloads"}
           </button>
         </div>
 
         {appDownloads.loading ? (
           <div className="appDownloadsLoading">
-            యాప్ డౌన్‌లోడ్ వివరాలు తెస్తున్నాం...
+            Loading app download analytics...
           </div>
         ) : (
           <>
             <div className="appDownloadsMetricGrid">
               <div className="appDownloadMetric primary">
-                <span>📲 మొత్తం డౌన్‌లోడ్లు</span>
+                <span>📲 TOTAL DOWNLOADS</span>
                 <strong>{appDownloads.totalDownloads}</strong>
-                <small>All successful direct APK డౌన్‌లోడ్లు</small>
+                <small>All successful direct APK downloads</small>
               </div>
 
               <div className="appDownloadMetric success">
-                <span>⚡ ఈరోజు</span>
+                <span>⚡ TODAY</span>
                 <strong>{appDownloads.todayDownloads}</strong>
                 <small>Downloads recorded today</small>
               </div>
 
               <div className="appDownloadMetric">
-                <span>📱 ప్రత్యేక సందర్శకులు</span>
+                <span>📱 UNIQUE VISITORS</span>
                 <strong>{appDownloads.uniqueVisitors}</strong>
                 <small>Approximate unique devices / browsers</small>
               </div>
 
               <div className="appDownloadMetric warning">
-                <span>📈 గత 7 రోజులు</span>
+                <span>📈 LAST 7 DAYS</span>
                 <strong>{appDownloads.last7DaysDownloads}</strong>
                 <small>Recent seven-day download volume</small>
               </div>
@@ -2939,22 +2939,22 @@ export default function AdminDashboardPage() {
                 <div className="appDownloadsTrendCard">
                   <div className="appDownloadsCardHeader">
                     <div>
-                      <span>డౌన్‌లోడ్ గ్రాఫ్</span>
-                      <strong>గత 7 రోజులు</strong>
+                      <span>DOWNLOAD TREND</span>
+                      <strong>Last 7 Days</strong>
                     </div>
-                    <small>{appDownloads.last7DaysDownloads} డౌన్‌లోడ్లు</small>
+                    <small>{appDownloads.last7DaysDownloads} downloads</small>
                   </div>
 
                   {appDownloads.daily.length === 0 ? (
                     <div className="appDownloadsEmpty">
-                      No app డౌన్‌లోడ్లు recorded yet.
+                      No app downloads recorded yet.
                     </div>
                   ) : (
                     <div className="appDownloadsBars">
                       {appDownloads.daily.map((day) => {
                         const height = Math.max(
-                          (day.డౌన్‌లోడ్లు / maximumDailyDownloads) * 116,
-                          day.డౌన్‌లోడ్లు > 0 ? 18 : 5,
+                          (day.downloads / maximumDailyDownloads) * 116,
+                          day.downloads > 0 ? 18 : 5,
                         );
 
                         return (
@@ -2962,12 +2962,12 @@ export default function AdminDashboardPage() {
                             key={day.key}
                             className="appDownloadsBarItem"
                           >
-                            <strong>{day.డౌన్‌లోడ్లు}</strong>
+                            <strong>{day.downloads}</strong>
                             <div className="appDownloadsBarTrack">
                               <div
                                 className="appDownloadsBar"
                                 style={{ height: `${height}px` }}
-                                title={`${day.డౌన్‌లోడ్లు} డౌన్‌లోడ్లు`}
+                                title={`${day.downloads} downloads`}
                               />
                             </div>
                             <span>{day.label}</span>
@@ -2981,14 +2981,14 @@ export default function AdminDashboardPage() {
                 <div className="appDownloadsSourceCard">
                   <div className="appDownloadsCardHeader">
                     <div>
-                      <span>డౌన్‌లోడ్ వచ్చిన మార్గాలు</span>
-                      <strong>కస్టమర్లు వచ్చిన మార్గాలు</strong>
+                      <span>DOWNLOAD SOURCES</span>
+                      <strong>Customer Entry</strong>
                     </div>
                   </div>
 
                   {appDownloads.sources.length === 0 ? (
                     <div className="appDownloadsEmpty">
-                      మార్గాల వివరాలు ఇంకా లేవు.
+                      No source information yet.
                     </div>
                   ) : (
                     <div className="appDownloadsSourceList">
@@ -2998,7 +2998,7 @@ export default function AdminDashboardPage() {
                           className="appDownloadsSourceRow"
                         >
                           <span>{item.source}</span>
-                          <strong>{item.డౌన్‌లోడ్లు}</strong>
+                          <strong>{item.downloads}</strong>
                         </div>
                       ))}
                     </div>
@@ -3027,7 +3027,7 @@ export default function AdminDashboardPage() {
               onClick={() => void loadGoogleBusinessStatus(true)}
               disabled={googleBusiness.refreshing}
             >
-              {googleBusiness.refreshing ? "రిఫ్రెష్ అవుతోంది..." : "↻ Refresh Google"}
+              {googleBusiness.refreshing ? "Refreshing..." : "↻ Refresh Google"}
             </button>
           ) : (
             <a
@@ -3135,8 +3135,8 @@ export default function AdminDashboardPage() {
       <section className="quickActionsPanel">
         <div className="sectionHeader">
           <div>
-            <span>త్వరిత పనులు</span>
-            <h2>రోజువారీ ముఖ్య పనులు</h2>
+            <span>FAST OPERATIONS</span>
+            <h2>Retail Quick Actions</h2>
           </div>
         </div>
 
@@ -3144,50 +3144,50 @@ export default function AdminDashboardPage() {
           <QuickAction
             href="/admin/pos"
             icon="🧾"
-            title="కొత్త బిల్లు"
-            text="బిల్లింగ్ ప్రారంభించండి"
+            title="New Bill"
+            text="Open the premium billing counter"
           />
           <QuickAction
             href="/admin/purchases"
             icon="📥"
-            title="కొత్త కొనుగోలు"
-            text="సరఫరాదారు నుంచి స్టాక్ నమోదు"
+            title="Add Purchase"
+            text="Receive supplier stock"
           />
           <QuickAction
             href="/admin/barcodes"
             icon="🏷️"
-            title="బార్‌కోడ్ ముద్రణ"
-            text="బార్‌కోడ్ లేబుళ్లు సిద్ధం చేయండి"
+            title="Print Barcode"
+            text="Open barcode label studio"
           />
           <QuickAction
             href="/admin/expenses"
             icon="💸"
-            title="ఖర్చు నమోదు"
-            text="రోజువారీ ఖర్చు నమోదు చేయండి"
+            title="Add Expense"
+            text="Record a daily business expense"
           />
           <QuickAction
             href="/admin/party-ledgers"
             icon="📒"
-            title="కస్టమర్ బాకీ వసూలు"
-            text="కస్టమర్ బాకీ ఖాతా తెరవండి"
+            title="Receive Customer Due"
+            text="Open customer receivable ledger"
           />
           <QuickAction
             href="/admin/party-ledgers"
             icon="🚚"
-            title="సరఫరాదారుకు చెల్లింపు"
-            text="సరఫరాదారు బాకీ ఖాతా తెరవండి"
+            title="Pay Supplier"
+            text="Open supplier payable ledger"
           />
           <QuickAction
             href="/admin/cash-bank-book"
             icon="🏦"
-            title="నగదు / బ్యాంక్"
-            text="రోజువారీ నగదు లావాదేవీలు చూడండి"
+            title="Cash & Bank"
+            text="Review daily money movement"
           />
           <QuickAction
             href="/admin/business-action-center"
             icon="🚦"
-            title="ముఖ్య పనుల కేంద్రం"
-            text="ముఖ్యమైన పనుల జాబితా చూడండి"
+            title="Action Center"
+            text="See the owner priority queue"
           />
         </div>
       </section>
@@ -5858,7 +5858,7 @@ export default function AdminDashboardPage() {
             0 14px 36px rgba(3, 21, 63, 0.075);
         }
 
-        /* Keep లాభాల విశ్లేషణ as a dark executive panel.
+        /* Keep Profit Intelligence as a dark executive panel.
            The previous V2 override made the background white while
            the original text remained white, which hid the content. */
         .profitIntelligencePanel {
@@ -8534,7 +8534,7 @@ function VisitorMetric({
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard{padding:10px!important;gap:12px!important}.dashboardPage.ncsAdvancedDashboard .hero{padding:22px 17px!important;min-height:0!important}}
 
 
-        /* NCS OWNER వ్యాపార విభాగాలు — new retail-first information architecture */
+        /* NCS OWNER WORKSPACE — new retail-first information architecture */
         .dashboardPage.ncsAdvancedDashboard{max-width:none!important;width:100%!important;margin:0!important;padding:24px clamp(14px,2.2vw,34px)!important;gap:22px!important;background:#f3f5fa!important;color:#18243b!important;font-family:Inter,Arial,sans-serif!important}
         .ncsOwnerHeader{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 18px;background:#fff;border:1px solid #e4e9f2;border-radius:16px;box-shadow:0 5px 18px rgba(20,42,82,.045)}
         .ncsBrandLockup{display:flex;align-items:center;gap:11px;min-width:190px}.ncsBrandMark{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#0a2e73;color:#d4af37;font-weight:950;font-size:14px;letter-spacing:-.5px}.ncsBrandLockup>div:last-child{display:grid;gap:3px}.ncsBrandLockup span{font-size:12px;font-weight:950;letter-spacing:1.1px;color:#0a2e73}.ncsBrandLockup strong{font-size:9px;letter-spacing:1.4px;color:#8792a5}
@@ -9675,7 +9675,7 @@ function EmptyState({
           font-size:8px !important;
         }
 
-        /* లాభాల విశ్లేషణ: lighter, less purple-heavy */
+        /* Profit Intelligence: lighter, less purple-heavy */
         .dashboardPage .profitIntelligencePanel {
           background:
             radial-gradient(circle at 92% 0%,rgba(255,255,255,.08),transparent 28%),
@@ -9950,7 +9950,7 @@ function EmptyState({
           box-shadow:none !important;
         }
 
-        /* లాభాల విశ్లేషణ — deep deck, not purple flood */
+        /* PROFIT INTELLIGENCE — deep deck, not purple flood */
         .dashboardPage .profitIntelligencePanel {
           background:
             radial-gradient(circle at 94% 0%,rgba(255,255,255,.06),transparent 28%),
@@ -10777,8 +10777,8 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard .commerceGrid {grid-template-columns:1fr!important}
         }
 
-
-        /* Telugu-first lively retail dashboard motion */
+      `}
+        /* Animated retail dashboard motion */
         @keyframes ncsFloatIn {from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
         @keyframes ncsSoftPulse {0%,100%{box-shadow:0 9px 22px rgba(10,46,115,.10)}50%{box-shadow:0 16px 32px rgba(10,46,115,.19)}}
         @keyframes ncsGlowSweep {0%{background-position:0% 50%}100%{background-position:200% 50%}}
