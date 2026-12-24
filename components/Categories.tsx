@@ -126,7 +126,7 @@ const defaultCategories: CategoryCard[] = [
 
     title: "Women",
 
-    subtitle: "Elegant sarees, tops and modern fashion",
+    subtitle: "Elegant tops and modern fashion",
 
     imageUrl: fallbackImages.women,
 
@@ -150,19 +150,6 @@ const defaultCategories: CategoryCard[] = [
 
   },
 
-  {
-
-    title: "Sarees",
-
-    subtitle: "Beautiful sarees for every occasion",
-
-    imageUrl: fallbackImages.sarees,
-
-    route: "/search?q=Sarees",
-
-    sortOrder: 4,
-
-  },
 
 ];
 
@@ -628,7 +615,7 @@ export default function Categories() {
 
 
 
-            if (!cleanValue) return;
+            if (!cleanValue || /saree|sari/i.test(cleanValue)) return;
 
 
 
@@ -758,7 +745,7 @@ export default function Categories() {
 
 
 
-    const priority = ["men", "women", "kids", "sarees"];
+    const priority = ["men", "women", "kids"];
 
 
 
