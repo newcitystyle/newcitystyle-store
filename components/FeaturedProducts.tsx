@@ -351,17 +351,12 @@ export default function FeaturedProducts() {
 
 
       const products = ((productData || []) as Product[]).filter(
-
         (product) =>
-
           product.sell_online === true &&
-
           product.is_active === true &&
-
           numberValue(product.price) > 0 &&
-
-          parentOnlineQuantity(product) > 0
-
+          parentOnlineQuantity(product) > 0 &&
+          !/saree|sari/i.test([product.name, product.category, product.subcategory].filter(Boolean).join(" "))
       );
 
 
