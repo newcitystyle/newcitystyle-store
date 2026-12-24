@@ -417,7 +417,7 @@ function getCategorySubtitle(category: string) {
 
   if (value === "women" || value.includes("womens")) {
 
-    return "Elegant sarees, tops and modern fashion";
+    return "Elegant tops and modern fashion";
 
   }
 
@@ -433,7 +433,7 @@ function getCategorySubtitle(category: string) {
 
   if (value.includes("saree") || value.includes("sari")) {
 
-    return "Beautiful sarees for every occasion";
+    return "Explore elegant ethnic and modern styles";
 
   }
 
