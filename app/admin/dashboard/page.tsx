@@ -863,13 +863,7 @@ export default function AdminDashboardPage() {
             .order("expense_date", { ascending: false })
             .limit(5000),
 
-          supabase
-            .from("customer_credit_accounts")
-            .select(
-              "id,customer_name,customer_phone,current_balance,next_due_date,is_active",
-            )
-            .eq("is_active", true)
-            .order("current_balance", { ascending: false }),
+          supabase.rpc("ncs_account_read_v69", { p_kind: "dues" }),
 
           supabase
             .from("suppliers")
@@ -919,6 +913,14 @@ export default function AdminDashboardPage() {
         if (posSalesResult.error) throw posSalesResult.error;
         if (expensesResult.error) throw expensesResult.error;
         if (creditResult.error) throw creditResult.error;
+        const creditLedger = (creditResult.data || {}) as {
+          ok?: boolean;
+          error?: string;
+          accounts?: CreditAccount[];
+        };
+        if (creditLedger.ok !== true || !Array.isArray(creditLedger.accounts)) {
+          throw new Error(creditLedger.error || "Unable to load the live customer dues ledger.");
+        }
         if (suppliersResult.error) throw suppliersResult.error;
         if (purchasesResult.error) throw purchasesResult.error;
         if (cashTransactionsResult.error) {
@@ -949,9 +951,7 @@ export default function AdminDashboardPage() {
         setOrders((ordersResult.data || []) as Order[]);
         setPosSales((posSalesResult.data || []) as PosSale[]);
         setExpenses((expensesResult.data || []) as Expense[]);
-        setCreditAccounts(
-          (creditResult.data || []) as CreditAccount[],
-        );
+        setCreditAccounts(creditLedger.accounts);
         setSuppliers((suppliersResult.data || []) as Supplier[]);
         setPurchases((purchasesResult.data || []) as Purchase[]);
         setCashTransactions(
