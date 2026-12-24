@@ -19,12 +19,6 @@ const collections = [
     icon: "🧒",
     href: "/search?q=Kids",
   },
-  {
-    title: "Premium Sarees",
-    description: "Beautiful sarees for celebrations and everyday wear.",
-    icon: "🥻",
-    href: "/search?q=Sarees",
-  },
 ];
 
 export default function CollectionsPage() {
