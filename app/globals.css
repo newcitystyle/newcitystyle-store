@@ -24,3 +24,127 @@ button {
   color: white;
   border: none;
 }
+
+/* NEW CITY STYLE — Owner dashboard visual system */
+.dashboardPage.ncsAdvancedDashboard {
+  --ncs-blue:#0A2E73;
+  --ncs-blue-2:#164A9A;
+  --ncs-gold:#D4AF37;
+  --ncs-ink:#172744;
+  --ncs-muted:#68758B;
+  --ncs-line:#E4EAF3;
+  width:100%;
+  min-width:0;
+  padding:clamp(18px,2.2vw,34px);
+  color:var(--ncs-ink);
+  background:
+    radial-gradient(ellipse at 92% 0%,rgba(212,175,55,.12),transparent 28%),
+    linear-gradient(145deg,#F7F9FD 0%,#EEF4FC 55%,#F8F6EF 100%);
+  font-family:Inter,"Segoe UI",Arial,sans-serif;
+  isolation:isolate;
+}
+.dashboardPage.ncsAdvancedDashboard * { box-sizing:border-box; }
+.dashboardPage.ncsAdvancedDashboard a { text-decoration:none; }
+.dashboardPage.ncsAdvancedDashboard button {
+  width:auto;
+  min-height:42px;
+  margin:0;
+  padding:10px 16px;
+  border:1px solid var(--ncs-line);
+  border-radius:12px;
+  background:#fff;
+  color:var(--ncs-blue);
+  font:700 13px/1.2 Inter,"Segoe UI",Arial,sans-serif;
+  cursor:pointer;
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.dashboardPage.ncsAdvancedDashboard button:hover { transform:translateY(-1px);box-shadow:0 8px 22px rgba(10,46,115,.12); }
+.dashboardPage.ncsAdvancedDashboard button:disabled { opacity:.6;cursor:wait; }
+.dashboardPage .ncsOwnerHeader {
+  display:flex;align-items:center;justify-content:space-between;gap:22px;
+  flex-wrap:wrap;padding:18px 22px;margin-bottom:20px;
+  border:1px solid rgba(10,46,115,.13);border-radius:20px;
+  background:linear-gradient(112deg,#09285F 0%,#0A2E73 58%,#14518E 100%);
+  color:#fff;box-shadow:0 16px 38px rgba(10,46,115,.18);
+}
+.dashboardPage .ncsBrandLockup {display:flex;align-items:center;gap:13px;min-width:230px}
+.dashboardPage .ncsBrandMark {width:48px;height:48px;display:grid;place-items:center;border:2px solid var(--ncs-gold);border-radius:15px;background:#F8F4EC;color:var(--ncs-blue);font-weight:950;letter-spacing:.5px;box-shadow:0 5px 16px #001b4b55}
+.dashboardPage .ncsBrandLockup div:last-child {display:grid;gap:4px}
+.dashboardPage .ncsBrandLockup span {font-size:14px;font-weight:900;letter-spacing:.7px}
+.dashboardPage .ncsBrandLockup strong {font-size:9px;letter-spacing:1.8px;color:#E8D18A}
+.dashboardPage .ncsHeaderStatus {display:flex;align-items:center;gap:8px;color:#DCE8FA;font-size:11px;font-weight:700}
+.dashboardPage .ncsHeaderStatus i {width:8px;height:8px;border-radius:50%;background:#41E3A0;box-shadow:0 0 12px #41E3A0}
+.dashboardPage .ncsHeaderActions {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.dashboardPage .ncsHeaderActions .refreshButton {background:#fff;color:var(--ncs-blue);border-color:#fff}
+.dashboardPage .ncsHeaderActions .newBillButton {display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 17px;border-radius:12px;background:linear-gradient(135deg,#F4DE9B,var(--ncs-gold));color:#172744;font-size:13px;font-weight:900;box-shadow:0 7px 20px #0002}
+.dashboardPage .ncsHeaderActions .detailsToggleButton {background:#174583;color:#fff;border-color:#ffffff40}
+.dashboardPage .ncsHeaderActions .ncsLogoutButton {background:#ffffff12;color:#fff;border-color:#ffffff35}
+.dashboardPage .ncsWelcomePanel {
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:28px;
+  min-height:205px;padding:clamp(24px,3vw,42px);margin-bottom:22px;overflow:hidden;
+  border:1px solid #DCE5F2;border-radius:24px;
+  background:linear-gradient(115deg,#fff 0%,#F7FAFF 58%,#F9F5E9 100%);
+  box-shadow:0 14px 38px rgba(20,48,92,.07);
+}
+.dashboardPage .ncsWelcomeCopy {position:relative;z-index:1;max-width:850px;min-width:0}
+.dashboardPage .ncsEyebrow {display:block;color:#9A7620;font-size:10px;font-weight:950;letter-spacing:1.8px}
+.dashboardPage .ncsWelcomeCopy h1 {margin:8px 0 7px;color:var(--ncs-blue);font-size:clamp(27px,3vw,40px);line-height:1.12;letter-spacing:-1px}
+.dashboardPage .ncsWelcomeCopy p {color:#58677F;font-size:14px;line-height:1.6}
+.dashboardPage .ncsWelcomeFacts {display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.dashboardPage .ncsWelcomeFacts span {display:grid;gap:5px;min-width:155px;padding:11px 14px;border:1px solid #E5EAF2;border-radius:13px;background:#fff}
+.dashboardPage .ncsWelcomeFacts b {color:#718096;font-size:9px;letter-spacing:.7px;text-transform:uppercase}
+.dashboardPage .ncsWelcomeFacts strong {color:var(--ncs-blue);font-size:17px;font-weight:900}
+.dashboardPage .ncsWelcomeAccent {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 210px;min-height:150px;color:#8B6A1D;font-size:9px;font-weight:950;letter-spacing:1.5px}
+.dashboardPage .ncsAccentRing {position:absolute;width:150px;height:150px;border:1px solid #D4AF3766;border-radius:50%;box-shadow:0 0 0 15px #D4AF3710,0 0 0 30px #D4AF3708}
+.dashboardPage .ncsAccentCore {position:relative;display:grid;place-items:center;width:86px;height:86px;margin-bottom:12px;border:3px solid var(--ncs-gold);border-radius:25px;background:linear-gradient(145deg,#0A2E73,#174C91);color:#F5D879;font-size:23px;font-weight:950;box-shadow:0 12px 28px #0A2E7330}
+.dashboardPage .ncsModuleSection {padding:22px;margin-bottom:22px;border:1px solid #E1E8F2;border-radius:22px;background:rgba(255,255,255,.78);box-shadow:0 12px 34px rgba(20,48,92,.055)}
+.dashboardPage .ncsSectionHeading {display:flex;align-items:flex-end;justify-content:space-between;gap:15px;margin-bottom:17px}
+.dashboardPage .ncsSectionHeading h2 {margin:5px 0;color:var(--ncs-blue);font-size:24px;letter-spacing:-.5px}
+.dashboardPage .ncsSectionHeading p {color:var(--ncs-muted);font-size:13px}
+.dashboardPage .ncsSectionNote {padding:7px 11px;border-radius:99px;background:#F3EBD2;color:#80621B;font-size:9px;font-weight:950;letter-spacing:1px;white-space:nowrap}
+.dashboardPage .ncsModuleGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.dashboardPage .ncsModuleCard {position:relative;display:flex;align-items:center;gap:13px;min-width:0;min-height:104px;padding:16px;border:1px solid #E3EAF4;border-radius:17px;background:#fff;color:var(--ncs-ink);box-shadow:0 7px 20px rgba(20,48,92,.045);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.dashboardPage .ncsModuleCard:hover {transform:translateY(-3px);border-color:#B8C9E3;box-shadow:0 15px 28px rgba(10,46,115,.11)}
+.dashboardPage .ncsModuleIcon {display:grid;place-items:center;flex:0 0 47px;width:47px;height:47px;border-radius:14px;background:var(--module-bg,#EAF0FA);color:var(--module-color,var(--ncs-blue));font-size:20px;font-weight:950}
+.dashboardPage .moduleSales {--module-bg:#E7EEFC;--module-color:#0A2E73}
+.dashboardPage .moduleStock {--module-bg:#E2F5EE;--module-color:#087A54}
+.dashboardPage .moduleCustomers {--module-bg:#FCEAF2;--module-color:#B23D70}
+.dashboardPage .moduleFinance {--module-bg:#FFF2DF;--module-color:#A96813}
+.dashboardPage .moduleProfit {--module-bg:#E8F5F7;--module-color:#147B8B}
+.dashboardPage .moduleOnline {--module-bg:#EEEAFE;--module-color:#6248B8}
+.dashboardPage .ncsModuleText {display:grid;gap:5px;min-width:0}
+.dashboardPage .ncsModuleText small {color:#8A96A8;font-size:9px;font-weight:900;letter-spacing:.8px}
+.dashboardPage .ncsModuleText strong {color:var(--ncs-blue);font-size:14px;font-weight:900}
+.dashboardPage .ncsModuleText em {overflow:hidden;color:#68758B;font-size:11px;font-style:normal;text-overflow:ellipsis;white-space:nowrap}
+.dashboardPage .ncsModuleCard > b {margin-left:auto;color:#9A7620;font-size:17px}
+.dashboardPage .executivePulseStrip {display:grid;grid-template-columns:1.35fr repeat(4,minmax(0,1fr));gap:12px;padding:18px;margin:20px 0;border:1px solid #E1E8F2;border-radius:20px;background:#fff;box-shadow:0 10px 30px #102d5c0d}
+.dashboardPage .executivePulseLead,.dashboardPage .executivePulseMetric {display:grid;align-content:center;gap:7px;min-width:0;padding:12px;border-radius:14px;background:#F7F9FD}
+.dashboardPage .executivePulseLead span,.dashboardPage .executivePulseMetric span {color:#8A96A8;font-size:9px;font-weight:950;letter-spacing:1px}
+.dashboardPage .executivePulseLead strong {color:var(--ncs-blue);font-size:16px}
+.dashboardPage .executivePulseLead small,.dashboardPage .executivePulseMetric small {color:#78859A;font-size:10px}
+.dashboardPage .executivePulseMetric strong {color:var(--ncs-blue);font-size:clamp(16px,1.5vw,22px);font-weight:950;overflow-wrap:anywhere}
+.dashboardPage .executivePulseMetric.profit strong {color:#07845B}
+.dashboardPage .executivePulseMetric.money strong {color:#9A6A13}
+.dashboardPage .executivePulseMetric.receivable strong {color:#B23D70}
+.dashboardPage .executivePulseMetric.payable strong {color:#5365A8}
+.dashboardPage .quickActionsPanel {padding:20px;border:1px solid #E1E8F2;border-radius:22px;background:#fff}
+.dashboardPage .quickActionsPanel h2,.dashboardPage .quickActionsPanel h3 {color:var(--ncs-blue)}
+.dashboardPage .quickActionGrid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dashboardPage .quickActionGrid > * {min-width:0}
+@media(max-width:1250px) {
+ .dashboardPage .ncsModuleGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboardPage .executivePulseStrip {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+ .dashboardPage.ncsAdvancedDashboard {padding:12px}
+ .dashboardPage .ncsOwnerHeader {align-items:flex-start;padding:15px;gap:13px}
+ .dashboardPage .ncsHeaderStatus {order:3;width:100%;flex-wrap:wrap}
+ .dashboardPage .ncsHeaderActions {width:100%}
+ .dashboardPage .ncsWelcomePanel {align-items:flex-start;padding:22px}
+ .dashboardPage .ncsWelcomeAccent {display:none}
+ .dashboardPage .ncsWelcomeFacts {display:grid;grid-template-columns:1fr}
+ .dashboardPage .ncsModuleSection {padding:15px}
+ .dashboardPage .ncsModuleGrid,.dashboardPage .executivePulseStrip {grid-template-columns:1fr}
+ .dashboardPage .ncsSectionHeading {align-items:flex-start;flex-direction:column}
+ .dashboardPage .quickActionGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
