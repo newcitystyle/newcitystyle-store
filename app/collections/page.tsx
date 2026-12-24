@@ -9,7 +9,7 @@ const collections = [
   },
   {
     title: "Women's Collection",
-    description: "Elegant sarees, tops, ethnic wear and modern styles.",
+    description: "Elegant tops, ethnic wear and modern styles.",
     icon: "👗",
     href: "/search?q=Women",
   },
