@@ -2216,10 +2216,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
             .gte("paid_at", startOfDay.toISOString())
             .lt("paid_at", endOfDay.toISOString()),
 
-          supabase
-            .from("customer_credit_accounts")
-            .select("current_balance,is_active,customer_phone")
-            .eq("is_active", true),
+          supabase.rpc("ncs_account_read_v69", { p_kind: "dues" }),
 
           supabase
             .from("pos_exchange_settlements")
@@ -2327,6 +2324,19 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
               "POS payment breakdown unavailable; using sale payment method fallback:",
               paymentsResponse.error.message,
             );
+          }
+
+          // Some saved bills have paid_amount and payment_method but no matching
+          // payment-ledger rows. Keep the summary useful without double-counting.
+          if (todayCash === 0 && todayDigital === 0) {
+            completedSaleRows.forEach((sale) => {
+              const paid = Math.max(0, toNumber(sale.paid_amount, sale.total_amount));
+              const method = normalizeText(sale.payment_method);
+              if (method === "cash") todayCash += paid;
+              else if (["upi", "card", "bank", "bank_transfer", "wallet"].includes(method)) {
+                todayDigital += paid;
+              }
+            });
           }
 
           if (!exchangeResponse.error) {
@@ -2492,41 +2502,46 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
         }
 
         if (!creditResponse.error) {
-          let customerCredit = 0;
-          let creditCustomers = 0;
-
-          const creditRows = (creditResponse.data || []) as Array<{
-            current_balance?: number | string | null;
-            is_active?: boolean | null;
-            customer_phone?: string | null;
-          }>;
-
-          creditRows.forEach((account) => {
-            const balance = Math.max(
-              0,
-              toNumber(account.current_balance),
-            );
-
-            if (balance > 0) {
-              customerCredit += balance;
-              creditCustomers += 1;
-
-              const phone = (account.customer_phone || "")
-                .replace(/\D/g, "")
-                .slice(-10);
-
-              if (phone) {
-                cloudCreditPhones.add(phone);
-              }
-            }
-          });
-
-          baseOverview = {
-            ...baseOverview,
-            customerCredit,
-            creditCustomers,
+          const creditLedger = (creditResponse.data || {}) as {
+            ok?: boolean;
+            error?: string;
+            accounts?: Array<{
+              current_balance?: number | string | null;
+              customer_phone?: string | null;
+            }>;
           };
-          creditLoadedFromCloud = true;
+
+          if (creditLedger.ok === true && Array.isArray(creditLedger.accounts)) {
+            let customerCredit = 0;
+            let creditCustomers = 0;
+
+            creditLedger.accounts.forEach((account) => {
+              const balance = Math.max(0, toNumber(account.current_balance));
+
+              if (balance > 0) {
+                customerCredit += balance;
+                creditCustomers += 1;
+
+                const phone = (account.customer_phone || "")
+                  .replace(/\D/g, "")
+                  .slice(-10);
+
+                if (phone) cloudCreditPhones.add(phone);
+              }
+            });
+
+            baseOverview = {
+              ...baseOverview,
+              customerCredit,
+              creditCustomers,
+            };
+            creditLoadedFromCloud = true;
+          } else {
+            console.info(
+              "V69 customer dues response was invalid; retaining the last saved value:",
+              creditLedger.error || "Missing accounts.",
+            );
+          }
         } else {
           console.info(
             "Customer credit overview is using the last saved value:",
