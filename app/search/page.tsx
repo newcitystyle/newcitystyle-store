@@ -497,15 +497,11 @@ function SearchPageContent() {
 
 
       const parentProducts = ((data as Product[]) || []).filter((product) =>
-
         product.sell_online === true &&
-
         product.is_active === true &&
-
         Number(product.stock ?? 0) > 0 &&
-
-        Number(product.online_stock_limit ?? 0) > 0
-
+        Number(product.online_stock_limit ?? 0) > 0 &&
+        !/saree|sari/i.test([product.name, product.category, product.subcategory].filter(Boolean).join(" "))
       );
 
 
