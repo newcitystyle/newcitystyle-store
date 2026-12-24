@@ -2330,7 +2330,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
           // payment-ledger rows. Keep the summary useful without double-counting.
           if (todayCash === 0 && todayDigital === 0) {
             completedSaleRows.forEach((sale) => {
-              const paid = Math.max(0, toNumber(sale.paid_amount, sale.total_amount));
+              const paid = Math.max(0, toNumber(sale.paid_amount, toNumber(sale.total_amount)));
               const method = normalizeText(sale.payment_method);
               if (method === "cash") todayCash += paid;
               else if (["upi", "card", "bank", "bank_transfer", "wallet"].includes(method)) {
