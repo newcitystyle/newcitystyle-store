@@ -327,9 +327,14 @@ export default function HomeCollections() {
 
 
   const activeCollections = useMemo(() => {
-
-    return collections.filter(isCollectionActive).slice(0, 8);
-
+    return collections
+      .filter(isCollectionActive)
+      .filter((collection) => !/saree|sari/i.test([
+        getCollectionName(collection),
+        collection.slug,
+        collection.url_slug,
+      ].filter(Boolean).join(" ")))
+      .slice(0, 8);
   }, [collections]);
 
 
