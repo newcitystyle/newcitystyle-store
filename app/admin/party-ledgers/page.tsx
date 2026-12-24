@@ -17,7 +17,7 @@ type CustomerAccount = {
 };
 
 type CustomerTransaction = {
-  id: number;
+  id: string;
   credit_account_id: string;
   transaction_type: string;
   amount_change: number | string;
@@ -110,22 +110,30 @@ export default function PartyLedgersPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const cRows: CustomerAccount[] = [];
-      for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await supabase.from("customer_credit_accounts").select("*").eq("is_active", true).order("current_balance", { ascending: false }).range(offset, offset + 999);
-        if (error) throw error;
-        const batch = (data || []) as CustomerAccount[];
-        cRows.push(...batch);
-        if (batch.length < 1000) break;
+      // Customer receivables must come from the canonical V69 ledger, not the
+      // legacy customer_credit_accounts snapshot (which can drift from POS).
+      const { data: customerLedgerData, error: customerLedgerError } = await supabase.rpc(
+        "ncs_account_read_v69",
+        { p_kind: "dues" },
+      );
+      if (customerLedgerError) throw customerLedgerError;
+      const customerLedger = customerLedgerData as {
+        ok?: boolean;
+        accounts?: CustomerAccount[];
+        transactions?: CustomerTransaction[];
+      } | null;
+      if (!customerLedger?.ok || !Array.isArray(customerLedger.accounts) || !Array.isArray(customerLedger.transactions)) {
+        throw new Error("Verified V69 customer ledger is unavailable. Legacy balances were not used.");
       }
-      const ctRows: CustomerTransaction[] = [];
-      for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await supabase.from("customer_credit_transactions").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
-        if (error) throw error;
-        const batch = (data || []) as CustomerTransaction[];
-        ctRows.push(...batch);
-        if (batch.length < 1000) break;
-      }
+      const cRows = customerLedger.accounts
+        .map((row) => ({ ...row, id: String(row.id) }))
+        .filter((row) => n(row.current_balance) > 0)
+        .sort((a, b) => n(b.current_balance) - n(a.current_balance));
+      const ctRows = customerLedger.transactions.map((row) => ({
+        ...row,
+        id: String(row.id),
+        credit_account_id: String(row.credit_account_id),
+      }));
       const sRows: Supplier[] = [];
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await supabase.from("suppliers").select("*").eq("is_active", true).order("current_balance", { ascending: false }).range(offset, offset + 999);
@@ -156,7 +164,7 @@ export default function PartyLedgersPage() {
       setPurchases(purchaseRows);
       setSupplierPayments(supplierPaymentRows);
 
-      if (!selectedCustomerId && cRows[0]) setSelectedCustomerId(cRows[0].id);
+      if (!cRows.some((row) => row.id === selectedCustomerId)) setSelectedCustomerId(cRows[0]?.id || "");
       if (!selectedSupplierId && sRows[0]) setSelectedSupplierId(sRows[0].id);
     } catch (error) {
       console.error(error);
