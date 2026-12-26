@@ -7863,7 +7863,7 @@ function BusinessKpi({
 }: BusinessKpiProps) {
   return (
     <article className={`businessKpi ${tone}`}>
-      <div className="businessKpiIcon">{icon}</div>
+      <div className="businessKpiIcon" aria-hidden="true">{icon}</div>
       <div>
         <span>{label}</span>
         <strong>{value}</strong>
@@ -7875,17 +7875,18 @@ function BusinessKpi({
           position: relative;
           min-width: 0;
           min-height: 124px;
-          display: grid;
-          grid-template-columns: 48px minmax(0, 1fr);
-          align-items: center;
-          gap: 12px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+          gap: 7px;
           overflow: hidden;
           padding: 17px;
           border: 1px solid rgba(212, 175, 55, 0.3);
           border-radius: 18px;
           color: #ffffff;
           box-shadow: 0 12px 28px rgba(3, 21, 63, 0.14);
-          animation: cardEnter 0.55s ease both;
+          animation: none;
         }
 
         .businessKpi {
@@ -7934,7 +7935,15 @@ function BusinessKpi({
 
         .businessKpi::after { content: none !important; display: none !important; }
 
+        .businessKpi::before,
+        .businessKpi::after {
+          content: none !important;
+          display: none !important;
+          animation: none !important;
+        }
+
         .businessKpiIcon {
+          display: none !important;
           width: 46px;
           height: 46px;
           display: grid;
@@ -7947,6 +7956,13 @@ function BusinessKpi({
           font-weight: 950;
         }
 
+        .businessKpi > div:last-of-type {
+          position: relative;
+          z-index: 2;
+          width: 100%;
+          min-width: 0;
+        }
+
         span,
         strong,
         small {
@@ -7954,13 +7970,13 @@ function BusinessKpi({
         }
 
         span {
-          width: fit-content;
-          padding: 4px 8px;
-          border: 1px solid rgba(255,255,255,.35);
-          border-radius: 999px;
-          background: rgba(255,255,255,.16);
+          width: auto;
+          padding: 0;
+          border: 0;
+          border-radius: 0;
+          background: transparent;
           color: #ffffff;
-          font-size: 9px;
+          font-size: 10px;
           font-weight: 950;
           letter-spacing: 0.8px;
           text-transform: uppercase;
@@ -7971,7 +7987,7 @@ function BusinessKpi({
           margin-top: 6px;
           overflow: hidden;
           color: #ffffff;
-          font-size: clamp(21px, 2.2vw, 27px);
+          font-size: clamp(22px, 2vw, 28px);
           font-weight: 950;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -7980,7 +7996,7 @@ function BusinessKpi({
         small {
           margin-top: 5px;
           color: rgba(255, 255, 255, 0.64);
-          font-size: 7px;
+          font-size: 10px;
         }
 
         @keyframes cardEnter {
