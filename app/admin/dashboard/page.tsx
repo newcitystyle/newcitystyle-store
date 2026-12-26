@@ -11033,10 +11033,7 @@ function EmptyState({
         .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { border-radius:16px!important; }
         .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after { width:6px!important; }
         @media(max-width:760px){.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{min-height:88px!important;padding:12px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{font-size:17px!important}}
-      `}
-
-        
-        /* NCS dashboard refinement: calmer spacing, readable charts, no oversized circles. */
+/* NCS dashboard refinement: calmer spacing, readable charts, no oversized circles. */
         .dashboardPage.ncsAdvancedDashboard { gap:26px!important; padding:28px clamp(16px,2.2vw,36px) 42px!important; }
         .dashboardPage.ncsAdvancedDashboard .ncsMatrixRing,
         .dashboardPage.ncsAdvancedDashboard .ncsMatrixAxis,
@@ -11081,8 +11078,10 @@ function EmptyState({
         @media(prefers-reduced-motion:reduce){
           .dashboardPage.ncsAdvancedDashboard * { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
         }
+      `}
 
-</style>
+        
+        </style>
     </div>
   );
 }
