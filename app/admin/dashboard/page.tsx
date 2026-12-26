@@ -2142,6 +2142,37 @@ export default function AdminDashboardPage() {
     };
   }, [successfulPosSales]);
 
+  // Customer retention signals derived from the existing customer intelligence aggregation.
+  const customerRetentionIntelligence = useMemo(() => {
+    const now = Date.now();
+    const recentCutoff = now - 30 * 24 * 60 * 60 * 1000;
+    const recent = customerIntelligence.top.length; // Top spenders are displayed separately; counts below use all identified customers.
+    const allCustomers = new Map<string, { name: string; phone: string; bills: number; spend: number; lastPurchase: number }>();
+    successfulPosSales.forEach((sale) => {
+      const phone = String(sale.customer_phone || "").replace(/\\D/g, "");
+      const name = String(sale.customer_name || "").trim();
+      const key = phone || name.toLowerCase();
+      if (!key) return;
+      const current = allCustomers.get(key) || { name: name || "Customer", phone, bills: 0, spend: 0, lastPurchase: 0 };
+      const stamp = sale.created_at ? new Date(sale.created_at).getTime() : 0;
+      current.bills += 1;
+      current.spend += Math.max(0, toNumber(sale.total_amount));
+      current.lastPurchase = Math.max(current.lastPurchase, Number.isFinite(stamp) ? stamp : 0);
+      allCustomers.set(key, current);
+    });
+    const rows = Array.from(allCustomers.values());
+    const recentlyActive = rows.filter((row) => row.lastPurchase >= recentCutoff);
+    const dormant = rows.filter((row) => row.lastPurchase > 0 && row.lastPurchase < recentCutoff).sort((a, b) => b.spend - a.spend);
+    return {
+      recentCount: recentlyActive.length,
+      repeatCount: rows.filter((row) => row.bills >= 2).length,
+      oneTimeCount: rows.filter((row) => row.bills === 1).length,
+      dormantCount: dormant.length,
+      reactivation: dormant.slice(0, 5),
+      total: rows.length,
+    };
+  }, [successfulPosSales]);
+
   // Sales Growth Intelligence: weekday patterns from POS rows already loaded in memory.
   // No extra Supabase reads; recommendations are advisory and do not create promotions.
   const salesGrowthIntelligence = useMemo(() => {
@@ -3412,6 +3443,32 @@ export default function AdminDashboardPage() {
           </div>)}
         </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No slow-moving products found in the currently tracked 30-day data.</p>}
         <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Review sizes, display placement and product photos before planning a promotion. This is a signal from tracked sales rows, not proof that stock is unsellable; no automatic discount or stock change is made.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f5faff,#fff)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>CUSTOMER RETENTION INTELLIGENCE</span>
+            <h2 style={{ marginTop: 5 }}>Bring Customers Back</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Customer activity patterns from successful POS bills already loaded.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>BOUGHT IN LAST 30 DAYS</span><strong style={{ display: "block", marginTop: 6, color: "#087c62", fontSize: 20 }}>{customerRetentionIntelligence.recentCount}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>REPEAT CUSTOMERS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 20 }}>{customerRetentionIntelligence.repeatCount}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>ONE-TIME CUSTOMERS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 20 }}>{customerRetentionIntelligence.oneTimeCount}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>NO PURCHASE IN 30+ DAYS</span><strong style={{ display: "block", marginTop: 6, color: "#a16207", fontSize: 20 }}>{customerRetentionIntelligence.dormantCount}</strong></div>
+        </div>
+        <h3 style={{ margin: "16px 0 8px", color: "#102d60", fontSize: 13 }}>Suggested customer follow-up list</h3>
+        {customerRetentionIntelligence.reactivation.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
+          {customerRetentionIntelligence.reactivation.map((customer, index) => <div key={(customer.phone || customer.name) + index} style={{ padding: 11, borderRadius: 10, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <strong style={{ display: "block", color: "#102d60", fontSize: 11 }}>{customer.name}</strong>
+            <span style={{ display: "block", marginTop: 4, color: "#64748b", fontSize: 10 }}>{customer.bills} bills • Last recorded purchase {new Date(customer.lastPurchase).toLocaleDateString("en-IN")}</span>
+            <strong style={{ display: "block", marginTop: 5, color: "#087c62", fontSize: 11 }}>{formatCurrency(customer.spend)} lifetime in loaded POS data</strong>
+          </div>)}
+        </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No identified customers with a recorded purchase older than 30 days in the loaded POS data.</p>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Phone number is used to match customers where available, otherwise name. This list is based only on identified customers and loaded successful POS bills; it does not send messages or modify customer records.</p>
       </section>
 
       <section className="googleBusinessPanel">
