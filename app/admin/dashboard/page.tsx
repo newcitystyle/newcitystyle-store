@@ -2093,6 +2093,31 @@ export default function AdminDashboardPage() {
     };
   }, [successfulPosSales]);
 
+  // Sales Growth Intelligence: weekday patterns from POS rows already loaded in memory.
+  // No extra Supabase reads; recommendations are advisory and do not create promotions.
+  const salesGrowthIntelligence = useMemo(() => {
+    const labels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const now = new Date();
+    const since = new Date(now);
+    since.setDate(since.getDate() - 29);
+    since.setHours(0, 0, 0, 0);
+    const buckets = labels.map((label) => ({ label, sales: 0, bills: 0 }));
+    successfulPosSales.forEach((sale) => {
+      if (!sale.created_at) return;
+      const date = new Date(sale.created_at);
+      if (Number.isNaN(date.getTime()) || date < since || date > now) return;
+      const bucket = buckets[date.getDay()];
+      bucket.sales += Math.max(0, toNumber(sale.total_amount));
+      bucket.bills += 1;
+    });
+    const active = buckets.filter((day) => day.bills > 0);
+    const best = active.reduce((top, day) => day.sales > top.sales ? day : top, active[0] || { label: "—", sales: 0, bills: 0 });
+    const weakest = active.reduce((low, day) => day.sales < low.sales ? day : low, active[0] || { label: "—", sales: 0, bills: 0 });
+    const totalSales = buckets.reduce((sum, day) => sum + day.sales, 0);
+    const totalBills = buckets.reduce((sum, day) => sum + day.bills, 0);
+    return { days: buckets, best, weakest, totalSales, totalBills, activeDays: active.length };
+  }, [successfulPosSales]);
+
   // Owner Command Center: prioritize work from data already loaded by this dashboard.
   // No extra database reads and no automatic financial, stock, or order mutations.
   const ownerCommandCenter = useMemo(() => {
@@ -3264,6 +3289,31 @@ export default function AdminDashboardPage() {
           </div>)}
         </div>
         <p style={{ margin: "13px 0 0", color: "#dbe6f7", fontSize: 10 }}>Planning guidance only. Counts and balances come from data already loaded on this dashboard; no bills, payments, dues, stock, or orders are changed automatically.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#fff,#f4f7ff)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>SALES GROWTH INTELLIGENCE</span>
+            <h2 style={{ marginTop: 5 }}>Find Your Strongest Sales Days</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Weekday pattern from the last 30 days of successful POS bills already loaded.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>30-DAY POS SALES</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{formatCurrency(salesGrowthIntelligence.totalSales)}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>RECORDED BILLS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{salesGrowthIntelligence.totalBills}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>STRONGEST WEEKDAY</span><strong style={{ display: "block", marginTop: 6, color: "#087c62", fontSize: 19 }}>{salesGrowthIntelligence.best.label}</strong><small style={{ color: "#64748b" }}>{formatCurrency(salesGrowthIntelligence.best.sales)} recorded</small></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>LOWEST RECORDED WEEKDAY</span><strong style={{ display: "block", marginTop: 6, color: "#a16207", fontSize: 19 }}>{salesGrowthIntelligence.weakest.label}</strong><small style={{ color: "#64748b" }}>{formatCurrency(salesGrowthIntelligence.weakest.sales)} recorded</small></div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8, marginTop: 13 }}>
+          {salesGrowthIntelligence.days.map((day) => <div key={day.label} style={{ padding: 10, borderRadius: 10, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 5, color: "#475569", fontSize: 10, fontWeight: 800 }}><span>{day.label.slice(0, 3)}</span><span>{day.bills} bills</span></div>
+            <strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 13 }}>{formatCurrency(day.sales)}</strong>
+            <div style={{ height: 5, marginTop: 7, borderRadius: 9, background: "#e8edf5", overflow: "hidden" }}><div style={{ height: "100%", width: (salesGrowthIntelligence.best.sales > 0 ? Math.max(0, day.sales / salesGrowthIntelligence.best.sales * 100) : 0) + "%", background: "#0a2e73", borderRadius: 9 }} /></div>
+          </div>)}
+        </div>
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Action idea: test a small product display or customer reminder on a weaker weekday, then compare the next 30 days. Weekday totals are not adjusted for the number of occurrences and are not a forecast.</p>
       </section>
 
       <section className="googleBusinessPanel">
