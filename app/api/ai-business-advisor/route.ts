@@ -61,9 +61,22 @@ function smartFallback(question: string, s: Snapshot) {
   const asksStock = /stock|inventory|స్టాక్|సరుకు|కొనుగోలు/.test(q);
   const asksDues = /due|dues|బాకీ|వసూలు|receivable|payable|supplier|సప్లయర్/.test(q);
   const asksOrders = /order|ఆర్డర్/.test(q);
+  const asksDailyPlan = /daily business strategy|today.s business action plan|రోజువారీ వ్యాపార ప్రణాళిక|ఈరోజు వ్యాపార ప్రణాళిక/.test(q);
   const lines: string[] = [];
   lines.push(`నమోదైన వివరాలు: ఈరోజు అమ్మకాలు ${money(s.todaySales)}, ఈ నెల అమ్మకాలు ${money(s.monthSales)}, గత 30 రోజుల నమోదైన స్థూల లాభం ${money(s.grossProfit30d)}.`);
 
+  if (asksDailyPlan) {
+    lines.push("ఈరోజు వ్యాపార ప్రణాళిక — అందుబాటులో ఉన్న నమోదైన వివరాల ఆధారంగా:");
+    const priorities: Array<{ score: number; text: string }> = [];
+    if (s.lowStockProducts > 0) priorities.push({ score: 1, text: `స్టాక్: తక్కువ స్టాక్‌గా నమోదైన ${s.lowStockProducts} ఉత్పత్తుల భౌతిక నిల్వను ముందుగా తనిఖీ చేయండి. వేగంగా అమ్ముడయ్యే సైజులు/వేరియంట్లకే ప్రాధాన్యం ఇవ్వండి.` });
+    if (s.receivables > 0) priorities.push({ score: 2, text: `కస్టమర్ బాకీలు: ${money(s.receivables)} రావాల్సి ఉంది. పాత బాకీల జాబితా చూసి, మర్యాదపూర్వకంగా చెల్లింపు తేదీ నిర్ధారించండి.` });
+    if (s.pendingOrders > 0) priorities.push({ score: 3, text: `ఆన్‌లైన్ ఆర్డర్లు: ${s.pendingOrders} పెండింగ్‌లో ఉన్నాయి. చెల్లింపు, స్టాక్, డెలివరీ వివరాలు పరిశీలించండి.` });
+    if (s.payables > 0) priorities.push({ score: 4, text: `సప్లయర్ బాకీలు: ${money(s.payables)} చెల్లించాల్సి ఉంది. గడువు తేదీలు, నగదు లభ్యతను పరిశీలించండి.` });
+    if (s.monthExpenses > s.monthSales && s.monthSales > 0) priorities.push({ score: 5, text: "ఖర్చుల తనిఖీ: ఈ నెల నమోదైన ఖర్చులు అమ్మకాల కంటే ఎక్కువగా ఉన్నాయి. ఖర్చుల వర్గాలను పరిశీలించండి." });
+    if (!priorities.length) priorities.push({ score: 6, text: "ఈ స్నాప్‌షాట్‌లో అత్యవసర హెచ్చరిక కనిపించడం లేదు. ఈరోజు వేగంగా అమ్ముడయ్యే ఉత్పత్తుల ప్రదర్శన, కస్టమర్ సేవ, బిల్లుల ఖచ్చితత్వంపై దృష్టి పెట్టండి." });
+    priorities.sort((a, b) => a.score - b.score).slice(0, 3).forEach((item, index) => lines.push(`${index + 1}. ${item.text}`));
+    lines.push("రోజు ముగింపులో అమ్మకాలు, నమోదైన లాభం, వసూళ్లను మళ్లీ సమీక్షించండి. ఇవి సూచనలు మాత్రమే; ఏ లావాదేవీని ఆటోమేటిక్‌గా మార్చవు.");
+  }
   if (asksSales) {
     lines.push(`అమ్మకాల పరిశీలన: ఈ నెల అమ్మకాలు ${money(s.monthSales)}. రోజువారీ అమ్మకాల రికార్డులను గత నెలతో పోల్చండి. ఎక్కువగా అమ్ముడైన ఉత్పత్తులు, నెమ్మదిగా కదులుతున్న ఉత్పత్తులను విడిగా గుర్తించి, వేగంగా అమ్ముడయ్యే వాటికి ప్రదర్శన స్థలం ఇవ్వండి.`);
   }
