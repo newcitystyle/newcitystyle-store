@@ -1724,6 +1724,25 @@ export default function AdminDashboardPage() {
     ...salesTrend.map((point) => point.amount),
   );
 
+  const salesTrendSmoothPath = (() => {
+    const coords = salesTrend.map((point, index) => ({
+      x: 28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1)),
+      y: 244 - Math.max(0, point.amount) / trendMax * 204,
+    }));
+    if (!coords.length) return "";
+    if (coords.length === 1) return `M ${coords[0].x} ${coords[0].y}`;
+    let path = `M ${coords[0].x} ${coords[0].y}`;
+    for (let index = 0; index < coords.length - 1; index += 1) {
+      const previous = coords[Math.max(0, index - 1)];
+      const current = coords[index];
+      const next = coords[index + 1];
+      const after = coords[Math.min(coords.length - 1, index + 2)];
+      path += ` C ${current.x + (next.x - previous.x) / 6} ${current.y + (next.y - previous.y) / 6}, ${next.x - (after.x - current.x) / 6} ${next.y - (after.y - current.y) / 6}, ${next.x} ${next.y}`;
+    }
+    return path;
+  })();
+
+
   const threeMonthSales = useMemo(() => {
     return [0, 1, 2].map((monthOffset) => {
       const monthDate = new Date(
@@ -3205,11 +3224,15 @@ export default function AdminDashboardPage() {
             <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
           </div>
           <svg viewBox="0 0 1000 280" role="img" aria-label={`Daily net POS sales line graph for the last ${salesRange} days`} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
-            <defs><linearGradient id="ncsSalesLineFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4267d5" stopOpacity=".25" /><stop offset="100%" stopColor="#4267d5" stopOpacity="0" /></linearGradient></defs>
-            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="5 7" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(trendMax * (3 - line) / 3).replace(".00","")}</text></g>)}
-            <polygon points={`28,244 ${salesTrend.map((point,index)=>`${28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))},${244 - Math.max(0,point.amount) / trendMax * 204}`).join(" ")} 978,244`} fill="url(#ncsSalesLineFill)" />
-            <polyline points={salesTrend.map((point,index)=>`${28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))},${244 - Math.max(0,point.amount) / trendMax * 204}`).join(" ")} fill="none" stroke="#315bd4" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-            {salesTrend.map((point,index)=><g key={point.key}><circle cx={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} cy={244 - Math.max(0,point.amount) / trendMax * 204} r="6" fill="#fff" stroke="#315bd4" strokeWidth="4"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0 || index===salesTrend.length-1 || index%Math.max(1,Math.ceil(salesTrend.length/6))===0) && <text x={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
+            <defs>
+              <linearGradient id="ncsSalesLineFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4267d5" stopOpacity=".28" /><stop offset="100%" stopColor="#4267d5" stopOpacity="0" /></linearGradient>
+              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="4" /></filter>
+            </defs>
+            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(trendMax * (3 - line) / 3).replace(".00","")}</text></g>)}
+            {salesTrend.length > 1 && <path d={`${salesTrendSmoothPath} L 978 244 L 28 244 Z`} fill="url(#ncsSalesLineFill)" />}
+            <path d={salesTrendSmoothPath} fill="none" stroke="#315bd4" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".18" filter="url(#ncsOwnerSalesGlow)" />
+            <path d={salesTrendSmoothPath} fill="none" stroke="#315bd4" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+            {salesTrend.map((point,index)=><g key={point.key}><circle cx={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} cy={244 - Math.max(0,point.amount) / trendMax * 204} r="5.5" fill="#fff" stroke="#315bd4" strokeWidth="3"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0 || index===salesTrend.length-1 || index%Math.max(1,Math.ceil(salesTrend.length/6))===0) && <text x={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
           </svg>
         </div>
         <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
