@@ -2287,6 +2287,42 @@ export default function AdminDashboardPage() {
         .ncsLiveTicker small {font-size:9px;color:#c3d5f5;white-space:nowrap}
         @keyframes ncsLiveBlink {50%{opacity:.45;box-shadow:0 0 0 6px rgba(50,213,131,.04)}}
         @media(max-width:760px){.ncsLiveTicker{width:100%;margin:8px 0}}
+
+        /* Final KPI cleanup: remove inherited decorative rails and text markers */
+        .dashboardPage .executivePulseMetric,
+        .dashboardPage .executivePulseMetric.profit,
+        .dashboardPage .executivePulseMetric.money,
+        .dashboardPage .executivePulseMetric.receivable,
+        .dashboardPage .executivePulseMetric.payable,
+        .dashboardPage .executivePulseMetric.orders {
+          border-left:1px solid rgba(212,175,55,.30) !important;
+          outline:0 !important;
+          box-shadow:0 10px 24px rgba(10,35,82,.10) !important;
+          background:linear-gradient(145deg,#12366f 0%,#1b5885 100%) !important;
+          padding-left:18px !important;
+        }
+        .dashboardPage .executivePulseMetric::before,
+        .dashboardPage .executivePulseMetric::after,
+        .dashboardPage .executivePulseMetric span::before,
+        .dashboardPage .executivePulseMetric span::after,
+        .dashboardPage .executivePulseMetric strong::before,
+        .dashboardPage .executivePulseMetric strong::after,
+        .dashboardPage .executivePulseMetric small::before,
+        .dashboardPage .executivePulseMetric small::after {
+          content:none !important;display:none !important;border:0 !important;
+          box-shadow:none !important;animation:none !important;
+        }
+        .dashboardPage .executivePulseMetric span,
+        .dashboardPage .executivePulseMetric strong,
+        .dashboardPage .executivePulseMetric small {
+          display:block !important;border:0 !important;border-left:0 !important;
+          padding-left:0 !important;box-shadow:none !important;
+          background:transparent !important;
+        }
+        .dashboardPage .executivePulseMetric span {color:#f6d778 !important;font-size:9px !important}
+        .dashboardPage .executivePulseMetric strong {color:#fff !important;font-size:clamp(20px,1.7vw,25px) !important}
+        .dashboardPage .executivePulseMetric.profit strong {color:#a8f2d0 !important}
+        .dashboardPage .executivePulseMetric small {color:rgba(255,255,255,.78) !important;font-size:9px !important}
         .dashboardPage.ncsAdvancedDashboard {
           --mx-ink:#1b1732;
           --mx-violet:#6d4dff;
