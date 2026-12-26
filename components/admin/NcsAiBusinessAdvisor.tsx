@@ -20,6 +20,7 @@ type Snapshot = {
 };
 
 const suggestions = [
+  "Create today’s business action plan",
   "How is the business performing today?",
   "Give me three ways to increase sales",
   "What should I do about inventory?",
@@ -68,7 +69,7 @@ export default function NcsAiBusinessAdvisor({ snapshot }: { snapshot: Snapshot 
         <div>
           <span style={{ color: "#f1d98b", fontSize: 10, fontWeight: 900, letterSpacing: 1.7 }}>NCS INTELLIGENCE • OWNER EDITION</span>
           <h2 style={{ margin: "7px 0 4px", fontSize: "clamp(20px,2vw,27px)", fontWeight: 900 }}>AI Business Advisor</h2>
-          <p style={{ margin: 0, maxWidth: 680, color: "#d5e4ff", fontSize: 12, lineHeight: 1.6 }}>Analyze your business metrics and get practical insights on sales, profit, inventory, and outstanding dues.</p>
+          <p style={{ margin: 0, maxWidth: 680, color: "#d5e4ff", fontSize: 12, lineHeight: 1.6 }}>Get a practical daily action plan from recorded sales, profit, inventory, customer dues, supplier payables, and pending orders.</p>
         </div>
         <span style={{ border: "1px solid rgba(255,255,255,.24)", borderRadius: 99, padding: "7px 11px", color: "#d8fbe8", fontSize: 10, fontWeight: 800 }}>READ-ONLY • NO BILL CHANGES</span>
       </div>
