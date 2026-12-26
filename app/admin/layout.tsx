@@ -7212,6 +7212,61 @@ export default function AdminLayout({
           border-radius:12px !important;min-height:37px !important;
         }
 
+
+        /* Definitive sidebar cleanup — remove old neon rails and grid overlay */
+        .ncsAdminShell .ncsSidebar::before,
+        .ncsAdminShell .ncsSidebar::after,
+        .ncsAdminShell .ncsBrandArea::before,
+        .ncsAdminShell .ncsBrandArea::after,
+        .ncsAdminShell .ncsMenuGroup::before,
+        .ncsAdminShell .ncsMenuGroup::after,
+        .ncsAdminShell .ncsMenuGroupIcon::before,
+        .ncsAdminShell .ncsMenuGroupIcon::after,
+        .ncsAdminShell .ncsMenuItem::before,
+        .ncsAdminShell .ncsMenuItem::after {
+          content:none !important;display:none !important;
+          background-image:none !important;box-shadow:none !important;
+          animation:none !important;
+        }
+        .ncsAdminShell .ncsSidebar {
+          background:#092b59 !important;
+          background-image:linear-gradient(180deg,#071d40 0%,#0a2e63 58%,#0c4169 100%) !important;
+        }
+        .ncsAdminShell .ncsBrandArea {
+          background:linear-gradient(135deg,#123e76,#0b315e) !important;
+          background-image:none !important;
+        }
+        .ncsAdminShell .ncsMenuGroup:nth-child(n) { --matrix-cell:#d4af37 !important;--matrix-glow:transparent !important; }
+        .ncsAdminShell .ncsMenuGroup {
+          position:relative !important;
+          border:1px solid rgba(212,175,55,.20) !important;
+          border-radius:13px !important;
+          background:rgba(255,255,255,.045) !important;
+          box-shadow:none !important;
+          transform:none !important;
+        }
+        .ncsAdminShell .ncsMenuGroup:hover {
+          background:rgba(212,175,55,.09) !important;
+          border-color:rgba(212,175,55,.45) !important;
+          transform:translateY(-1px) !important;
+        }
+        .ncsAdminShell .ncsMenuGroupActive {
+          background:rgba(212,175,55,.13) !important;
+          border-color:rgba(212,175,55,.55) !important;
+          box-shadow:inset 3px 0 #d4af37 !important;
+        }
+        .ncsAdminShell .ncsMenuItem {
+          color:#f4f7ff !important;
+          background:transparent !important;
+          box-shadow:none !important;
+        }
+        .ncsAdminShell .ncsActiveMenuItem {
+          color:#fff !important;
+          background:rgba(212,175,55,.16) !important;
+          border-color:rgba(212,175,55,.34) !important;
+          box-shadow:inset 3px 0 #d4af37 !important;
+        }
+
       `}</style>
     </div>
   );
