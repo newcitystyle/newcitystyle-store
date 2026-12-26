@@ -2064,6 +2064,35 @@ export default function AdminDashboardPage() {
       .slice(0, 8);
   }, [products, profitVariantIdentityRows, profitVariantRows]);
 
+  // Customer Intelligence is calculated from POS rows already loaded by the dashboard.
+  // It adds no database reads and does not change customer accounts or dues.
+  const customerIntelligence = useMemo(() => {
+    const customers = new Map<string, { name: string; phone: string; bills: number; spend: number; lastPurchase: number }>();
+    successfulPosSales.forEach((sale) => {
+      const phone = String(sale.customer_phone || "").replace(/\\D/g, "");
+      const name = String(sale.customer_name || "").trim();
+      const key = phone || name.toLowerCase();
+      if (!key) return;
+      const current = customers.get(key) || { name: name || "Customer", phone, bills: 0, spend: 0, lastPurchase: 0 };
+      const stamp = sale.created_at ? new Date(sale.created_at).getTime() : 0;
+      current.bills += 1;
+      current.spend += Math.max(0, toNumber(sale.total_amount));
+      current.lastPurchase = Math.max(current.lastPurchase, Number.isFinite(stamp) ? stamp : 0);
+      if (!current.name && name) current.name = name;
+      customers.set(key, current);
+    });
+    const ranked = Array.from(customers.values()).sort((a, b) => b.spend - a.spend);
+    const repeat = ranked.filter((customer) => customer.bills >= 2).length;
+    const totalSpend = ranked.reduce((sum, customer) => sum + customer.spend, 0);
+    return {
+      total: ranked.length,
+      repeat,
+      repeatRate: ranked.length ? (repeat / ranked.length) * 100 : 0,
+      averageSpend: ranked.length ? totalSpend / ranked.length : 0,
+      top: ranked.slice(0, 6),
+    };
+  }, [successfulPosSales]);
+
   const profitRevenue30d = dashboardProfitSummary.revenue;
   const grossProfit30d = dashboardProfitSummary.profit;
   const profitMargin30d =
@@ -3175,6 +3204,28 @@ export default function AdminDashboardPage() {
           </div>)}
         </div>}
         <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Planning estimate: average 30-day sales pace × 14 days, less current stock. Confirm supplier availability and actual shelf stock before purchasing.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f4f7ff,#fffaf0)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div><span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>CUSTOMER INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Understand Your Best Customers</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Insights from recorded POS bills already loaded on this dashboard.</p></div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          {[
+            { label: "IDENTIFIED CUSTOMERS", value: customerIntelligence.total.toLocaleString("en-IN") },
+            { label: "REPEAT CUSTOMERS", value: customerIntelligence.repeat.toLocaleString("en-IN") },
+            { label: "REPEAT CUSTOMER RATE", value: customerIntelligence.repeatRate.toFixed(1) + "%" },
+            { label: "AVG. SPEND / CUSTOMER", value: formatCurrency(customerIntelligence.averageSpend) },
+          ].map((metric) => <div key={metric.label} style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#718096", fontSize: 9, fontWeight: 900 }}>{metric.label}</span><strong style={{ display: "block", color: "#102d60", fontSize: 20, marginTop: 6 }}>{metric.value}</strong></div>)}
+        </div>
+        <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 9 }}>
+          {customerIntelligence.top.map((customer, index) => <div key={customer.phone || customer.name + index} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: 12, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <div style={{ minWidth: 0 }}><strong style={{ display: "block", color: "#172554", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{index + 1}. {customer.name}</strong><small style={{ color: "#64748b", fontSize: 10 }}>{customer.bills} bills • {customer.phone ? "Phone recorded" : "Name match"}</small></div>
+            <strong style={{ color: "#087c62", fontSize: 13, whiteSpace: "nowrap" }}>{formatCurrency(customer.spend)}</strong>
+          </div>)}
+        </div>
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Customer matching uses phone number when available, otherwise customer name. Figures reflect loaded, successful POS bills only; anonymous bills are excluded.</p>
       </section>
 
       <section className="googleBusinessPanel">
