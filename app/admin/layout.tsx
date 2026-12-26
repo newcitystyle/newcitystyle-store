@@ -7117,6 +7117,101 @@ export default function AdminLayout({
           }
         }
 
+
+        /* NCS OWNER SIDEBAR — clean premium navigation */
+        .ncsAdminShell .ncsSidebar {
+          background:linear-gradient(180deg,#071a3d 0%,#0a2e63 52%,#0b416b 100%) !important;
+          border-right:1px solid rgba(212,175,55,.28) !important;
+          box-shadow:12px 0 34px rgba(5,24,58,.16) !important;
+          padding:16px 12px 14px !important;
+          gap:12px !important;
+        }
+        .ncsAdminShell .ncsBrandArea {
+          min-height:76px !important;
+          padding:12px !important;
+          border:1px solid rgba(212,175,55,.28) !important;
+          border-radius:18px !important;
+          background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.025)) !important;
+          box-shadow:0 8px 22px rgba(0,0,0,.12) !important;
+        }
+        .ncsAdminShell .ncsBrandLogo {
+          width:48px !important;height:48px !important;border-radius:15px !important;
+          background:linear-gradient(145deg,#f7df8b,#d4af37) !important;
+          color:#082b5d !important;border:1px solid rgba(255,255,255,.55) !important;
+        }
+        .ncsAdminShell .ncsBrandText strong {font-size:12px !important;letter-spacing:.35px !important}
+        .ncsAdminShell .ncsBrandText span {font-size:8px !important;letter-spacing:1px !important;color:#f0d477 !important}
+        .ncsAdminShell .ncsSidebarIntelligence {
+          border:1px solid rgba(255,255,255,.10) !important;
+          border-radius:16px !important;
+          background:rgba(255,255,255,.045) !important;
+          padding:11px !important;
+        }
+        .ncsAdminShell .ncsSidebarIntelMetrics {gap:6px !important}
+        .ncsAdminShell .ncsSidebarIntelMetrics > span {
+          border:1px solid rgba(255,255,255,.09) !important;
+          border-radius:10px !important;background:rgba(255,255,255,.045) !important;
+          padding:7px 3px !important;
+        }
+        .ncsAdminShell .ncsMenu {
+          gap:7px !important;padding:2px 1px 12px !important;
+          scrollbar-width:thin;scrollbar-color:rgba(212,175,55,.35) transparent;
+        }
+        .ncsAdminShell .ncsMenuGroup {
+          border:1px solid rgba(255,255,255,.09) !important;
+          border-radius:14px !important;
+          background:rgba(255,255,255,.035) !important;
+          margin:0 0 6px !important;
+          overflow:hidden !important;
+          transition:background .18s ease,border-color .18s ease,transform .18s ease !important;
+        }
+        .ncsAdminShell .ncsMenuGroup:hover {
+          background:rgba(255,255,255,.065) !important;
+          border-color:rgba(212,175,55,.26) !important;
+          transform:translateY(-1px);
+        }
+        .ncsAdminShell .ncsMenuGroupActive {
+          background:linear-gradient(135deg,rgba(212,175,55,.12),rgba(255,255,255,.045)) !important;
+          border-color:rgba(212,175,55,.38) !important;
+          box-shadow:inset 3px 0 #d4af37 !important;
+        }
+        .ncsAdminShell .ncsMenuGroupIcon {
+          width:34px !important;height:34px !important;border-radius:11px !important;
+          background:rgba(212,175,55,.10) !important;border:1px solid rgba(212,175,55,.24) !important;
+          color:#f3d477 !important;
+        }
+        .ncsAdminShell .ncsMenuGroupLabel {font-size:10px !important;font-weight:850 !important;letter-spacing:.15px !important}
+        .ncsAdminShell .ncsMenuGroupCount {
+          min-width:22px !important;height:22px !important;border-radius:8px !important;
+          background:rgba(255,255,255,.075) !important;border:1px solid rgba(255,255,255,.10) !important;
+        }
+        .ncsAdminShell .ncsMenuItem {
+          min-height:35px !important;border-radius:9px !important;
+          margin:2px 5px !important;padding:7px 9px !important;
+          font-size:9px !important;letter-spacing:.1px !important;
+          border:1px solid transparent !important;
+        }
+        .ncsAdminShell .ncsMenuItem:hover {
+          background:rgba(255,255,255,.09) !important;border-color:rgba(255,255,255,.08) !important;
+        }
+        .ncsAdminShell .ncsActiveMenuItem {
+          background:linear-gradient(90deg,rgba(212,175,55,.20),rgba(212,175,55,.06)) !important;
+          border-color:rgba(212,175,55,.34) !important;
+          box-shadow:inset 3px 0 #e5c45d !important;color:#fff !important;
+        }
+        .ncsAdminShell .ncsSidebarCollapseButton {
+          width:38px !important;height:38px !important;border-radius:13px !important;
+          background:linear-gradient(145deg,#f7df8b,#d4af37) !important;
+          box-shadow:0 8px 18px rgba(0,0,0,.2) !important;
+        }
+        .ncsAdminShell .ncsAdminIdentity {
+          border-radius:15px !important;border:1px solid rgba(255,255,255,.12) !important;
+          background:rgba(255,255,255,.055) !important;padding:10px !important;
+        }
+        .ncsAdminShell .ncsViewStoreButton,.ncsAdminShell .ncsLogoutButton {
+          border-radius:12px !important;min-height:37px !important;
+        }
+
       `}</style>
     </div>
   );
