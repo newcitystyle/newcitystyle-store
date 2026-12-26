@@ -11023,11 +11023,7 @@ function EmptyState({
         @media(prefers-reduced-motion:reduce){
           .dashboardPage.ncsAdvancedDashboard * { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
         }
-      `}
-
-        
-        
-        /* Keep the main three-month chart only once; make the alert cards clean and compact. */
+/* Keep the main three-month chart only once; make the alert cards clean and compact. */
         .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly { grid-template-columns:minmax(0,1fr)!important; }
         .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertPanel { min-height:0!important; padding:22px!important; }
         .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:12px!important; }
@@ -11042,6 +11038,11 @@ function EmptyState({
         .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi strong { position:relative!important; z-index:2!important; }
         @media(max-width:1050px){.dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
         @media(max-width:620px){.dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList{grid-template-columns:1fr!important}}
+      `}
+
+        
+        
+        
 
 </style>
     </div>
