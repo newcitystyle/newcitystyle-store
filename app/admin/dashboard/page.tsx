@@ -2101,7 +2101,10 @@ export default function AdminDashboardPage() {
     const since = new Date(now);
     since.setDate(since.getDate() - 29);
     since.setHours(0, 0, 0, 0);
-    const buckets = labels.map((label) => ({ label, sales: 0, bills: 0 }));
+    const buckets = labels.map((label) => ({ label, sales: 0, bills: 0, occurrences: 0 }));
+    for (let cursor = new Date(since); cursor <= now; cursor.setDate(cursor.getDate() + 1)) {
+      buckets[cursor.getDay()].occurrences += 1;
+    }
     successfulPosSales.forEach((sale) => {
       if (!sale.created_at) return;
       const date = new Date(sale.created_at);
@@ -2115,7 +2118,8 @@ export default function AdminDashboardPage() {
     const weakest = active.reduce((low, day) => day.sales < low.sales ? day : low, active[0] || { label: "—", sales: 0, bills: 0 });
     const totalSales = buckets.reduce((sum, day) => sum + day.sales, 0);
     const totalBills = buckets.reduce((sum, day) => sum + day.bills, 0);
-    return { days: buckets, best, weakest, totalSales, totalBills, activeDays: active.length };
+    const days = buckets.map((day) => ({ ...day, averagePerOccurrence: day.occurrences ? day.sales / day.occurrences : 0 }));
+    return { days, best, weakest, totalSales, totalBills, activeDays: active.length };
   }, [successfulPosSales]);
 
   // Owner Command Center: prioritize work from data already loaded by this dashboard.
@@ -3308,12 +3312,13 @@ export default function AdminDashboardPage() {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8, marginTop: 13 }}>
           {salesGrowthIntelligence.days.map((day) => <div key={day.label} style={{ padding: 10, borderRadius: 10, background: "#fff", border: "1px solid #e2e8f0" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 5, color: "#475569", fontSize: 10, fontWeight: 800 }}><span>{day.label.slice(0, 3)}</span><span>{day.bills} bills</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 5, color: "#475569", fontSize: 10, fontWeight: 800 }}><span>{day.label.slice(0, 3)}</span><span>{day.occurrences} days</span></div>
             <strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 13 }}>{formatCurrency(day.sales)}</strong>
+            <small style={{ display: "block", marginTop: 3, color: "#64748b", fontSize: 9 }}>{day.bills} bills • Avg {formatCurrency(day.averagePerOccurrence)} / day</small>
             <div style={{ height: 5, marginTop: 7, borderRadius: 9, background: "#e8edf5", overflow: "hidden" }}><div style={{ height: "100%", width: (salesGrowthIntelligence.best.sales > 0 ? Math.max(0, day.sales / salesGrowthIntelligence.best.sales * 100) : 0) + "%", background: "#0a2e73", borderRadius: 9 }} /></div>
           </div>)}
         </div>
-        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Action idea: test a small product display or customer reminder on a weaker weekday, then compare the next 30 days. Weekday totals are not adjusted for the number of occurrences and are not a forecast.</p>
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Action idea: test a small product display or customer reminder on a weaker weekday, then compare the next 30 days. Each weekday shows its total across the last 30 days and its average per occurrence (for example, average per Sunday). This is a historical average, not a forecast.</p>
       </section>
 
       <section className="googleBusinessPanel">
