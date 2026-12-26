@@ -2146,7 +2146,6 @@ export default function AdminDashboardPage() {
   const customerRetentionIntelligence = useMemo(() => {
     const now = Date.now();
     const recentCutoff = now - 30 * 24 * 60 * 60 * 1000;
-    const recent = customerIntelligence.top.length; // Top spenders are displayed separately; counts below use all identified customers.
     const allCustomers = new Map<string, { name: string; phone: string; bills: number; spend: number; lastPurchase: number }>();
     successfulPosSales.forEach((sale) => {
       const phone = String(sale.customer_phone || "").replace(/\\D/g, "");
