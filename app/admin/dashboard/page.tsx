@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import NcsAiBusinessAdvisor from "@/components/admin/NcsAiBusinessAdvisor";
 
 type Product = {
   id: string | number;
@@ -2764,6 +2765,24 @@ export default function AdminDashboardPage() {
           <small>Profit + stock + order alerts</small>
         </div>
       </section>
+
+      <NcsAiBusinessAdvisor
+        snapshot={{
+          todaySales: business.todaySales,
+          monthSales: business.monthSales,
+          todayProfit: todayOwnerProfit.actualProfit,
+          margin: todayOwnerProfit.margin,
+          grossProfit30d,
+          profitMargin30d,
+          receivables: business.totalReceivable,
+          payables: business.totalPayable,
+          lowStockProducts: dashboardStats.lowStockProducts,
+          pendingOrders: dashboardStats.pendingOrders,
+          monthExpenses: business.monthExpenses,
+          monthPurchases: business.monthPurchases,
+          trackedBills: todayOwnerProfit.trackedBills,
+        }}
+      />
 
       {errorMessage && (
         <div className="message errorMessage">
