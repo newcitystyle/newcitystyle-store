@@ -2456,6 +2456,75 @@ export default function AdminDashboardPage() {
       />
       </section>
 
+      <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
+        <div className="sectionHeader" style={{ marginBottom: 18 }}>
+          <div><span style={{ color: "#6D4DFF", fontWeight: 800, letterSpacing: 1.2 }}>OWNER BUSINESS INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Business Growth & Comparisons</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>POS net sales • same-time comparisons • India local time</p></div>
+          <span style={{ fontSize: 12, color: "#64748b" }}>Updated {comparisonNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
+          {[
+            { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
+            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthComparisonSales, change: monthSalesChange, previousLabel: "Previous month same period" },
+          ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {formatCurrency(item.previous)}</div>
+            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
+          </div>)}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
+          {[
+            { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
+            { title: "Previous Month vs This Month", left: "Previous month", right: "This month", a: previousMonthComparisonSales, b: monthComparisonSales },
+          ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
+            <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
+              {[{ label: chart.left, value: chart.a, color: "#9aa8c7" }, { label: chart.right, value: chart.b, color: "#6D4DFF" }].map((bar) => <div key={bar.label} style={{ display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", height: "100%", gap: 5 }}>
+                <b style={{ fontSize: 11, color: "#334155" }}>{formatCurrency(bar.value)}</b><div title={bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
+              </div>)}
+            </div>
+          </div>)}
+        </div>
+        <div style={{ marginTop: 20, padding: 18, border: "1px solid #e5eaf5", borderRadius: 18, background: "linear-gradient(145deg,#ffffff,#f6f8ff)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div><strong style={{ color: "#172554", fontSize: 15 }}>Three-Month Daily Sales Comparison</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Daily net POS sales • this month vs previous two months</div></div>
+            <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
+          </div>
+          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 0 4px" }}>
+            {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#475569", fontSize: 11, fontWeight: 700 }}><i style={{ display: "inline-block", width: 19, height: 4, borderRadius: 4, background: month.color }} />{month.name} · {formatCurrency(month.total)}</span>)}
+          </div>
+          <svg viewBox="0 0 1000 280" role="img" aria-label="Three smooth daily sales lines comparing this month, last month and two months ago" style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
+            <defs>
+              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="3.5" /></filter>
+            </defs>
+            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(threeMonthMax * (3 - line) / 3).replace(".00","")}</text></g>)}
+            {threeMonthSeries.map((month) => <g key={month.key}>
+              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".16" filter="url(#ncsOwnerSalesGlow)" />
+              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+              {month.points.filter((point) => point.day === 1 || point.day === month.points.length || point.day % 5 === 0).map((point) => <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - Math.max(0, point.amount) / threeMonthMax * 190} r="4.5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.name}, day {point.day}: {formatCurrency(point.amount)}</title></circle>)}
+            </g>)}
+            {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
+          </svg>
+        </div>
+        <div style={{ marginTop: 14, padding: 18, border: "1px solid #dbe5f3", borderRadius: 16, background: "linear-gradient(135deg,#f4f8ff,#fffdf5)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div><strong style={{ color: "#102d60", fontSize: 14 }}>Sales Intelligence</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 3 }}>Insights calculated from recorded POS sales already loaded on this dashboard</div></div>
+            <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 13 }}>
+            {[
+              { label: "AVERAGE NET SALES / DAY", value: formatCurrency(currentMonthAveragePerDay), note: "Current month elapsed days" },
+              { label: "BEST SALES DAY", value: bestSalesDay.day ? formatCurrency(bestSalesDay.amount) : "—", note: bestSalesDay.day ? "Day " + bestSalesDay.day + " of this month" : "No recorded sales yet" },
+              { label: "ACTIVE SALES DAYS", value: String(currentMonthActiveDays), note: "Days with positive net sales" },
+              { label: "MONTH-TO-DATE CHANGE", value: monthSalesChange === null ? "—" : (monthSalesChange >= 0 ? "+" : "−") + Math.abs(monthSalesChange).toFixed(1) + "%", note: "Vs same elapsed period last month" },
+            ].map((item) => <div key={item.label} style={{ padding: "12px 13px", borderRadius: 12, border: "1px solid #e4eaf4", background: "#fff", minWidth: 0 }}>
+              <span style={{ display: "block", color: "#718096", fontSize: 9, fontWeight: 900, letterSpacing: .6 }}>{item.label}</span>
+              <strong style={{ display: "block", marginTop: 7, color: "#102d60", fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{item.value}</strong>
+              <small style={{ display: "block", marginTop: 4, color: "#7b8799", fontSize: 9 }}>{item.note}</small>
+            </div>)}
+          </div>
+        </div>
+        <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
+      </section>
+
       <section className="ncsModuleSection" aria-label="Store management modules">
         <div className="ncsSectionHeading"><div><span className="ncsEyebrow">WORKSPACE</span><h2>Manage your business</h2><p>Open a workspace to continue your daily operations.</p></div><span className="ncsSectionNote">6 KEY WORKSPACES</span></div>
         <div className="ncsModuleGrid">
@@ -2977,91 +3046,7 @@ export default function AdminDashboardPage() {
 
       `}</style>
 
-      <section className="executivePulseStrip">
-        <div className="executivePulseLead">
-          <span>OWNER EXECUTIVE PULSE</span>
-          <strong>
-            {todayOwnerProfit.lossAlerts > 0
-              ? "Immediate margin attention"
-              : todayOwnerProfit.lowProfitAlerts > 0 ||
-                  dashboardStats.lowStockProducts > 0 ||
-                  dashboardStats.pendingOrders > 0
-                ? "Business needs follow-up"
-                : "Business is under control"}
-          </strong>
-          <small>
-            Live command summary from POS, profit, inventory and online operations.
-          </small>
-        </div>
-
-        <div className="executivePulseMetric">
-          <span>TODAY SALES</span>
-          <strong>{formatCurrency(business.todaySales)}</strong>
-          <small>{business.todayBills} transaction(s)</small>
-        </div>
-
-        <div className="executivePulseMetric profit">
-          <span>ACTUAL PROFIT</span>
-          <strong>{formatCurrency(todayOwnerProfit.actualProfit)}</strong>
-          <small>{todayOwnerProfit.margin.toFixed(1)}% tracked margin</small>
-        </div>
-
-        <div className="executivePulseMetric money">
-          <span>MONEY POSITION</span>
-          <strong>
-            {formatCurrency(
-              business.cashBalance + business.digitalBalance,
-            )}
-          </strong>
-          <small>Cash + digital estimate</small>
-        </div>
-
-        <div className="executivePulseMetric receivable">
-          <span>CUSTOMER DUES</span>
-          <strong>{formatCurrency(business.totalReceivable)}</strong>
-          <small>
-            {creditAccounts.filter((account) =>
-              toNumber(account.current_balance) > 0,
-            ).length} customers pending
-          </small>
-        </div>
-
-        <div className="executivePulseMetric payable">
-          <span>SUPPLIER PAYABLE</span>
-          <strong>{formatCurrency(business.totalPayable)}</strong>
-          <small>
-            {suppliers.filter((supplier) =>
-              toNumber(supplier.current_balance) > 0,
-            ).length} suppliers pending
-          </small>
-        </div>
-
-        <div className="executivePulseMetric orders">
-          <span>ONLINE ORDERS</span>
-          <strong>{dashboardStats.pendingOrders}</strong>
-          <small>Pending fulfilment</small>
-        </div>
-
-        <div
-          className={`executivePulseMetric attention ${
-            todayOwnerProfit.lossAlerts > 0 ||
-            todayOwnerProfit.lowProfitAlerts > 0 ||
-            dashboardStats.lowStockProducts > 0 ||
-            dashboardStats.pendingOrders > 0
-              ? "active"
-              : ""
-          }`}
-        >
-          <span>ACTION LOAD</span>
-          <strong>
-            {todayOwnerProfit.lossAlerts +
-              todayOwnerProfit.lowProfitAlerts +
-              dashboardStats.lowStockProducts +
-              dashboardStats.pendingOrders}
-          </strong>
-          <small>Profit + stock + order alerts</small>
-        </div>
-      </section>
+      
 
 
 
@@ -3652,74 +3637,7 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
-        <div className="sectionHeader" style={{ marginBottom: 18 }}>
-          <div><span style={{ color: "#6D4DFF", fontWeight: 800, letterSpacing: 1.2 }}>OWNER BUSINESS INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Business Growth & Comparisons</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>POS net sales • same-time comparisons • India local time</p></div>
-          <span style={{ fontSize: 12, color: "#64748b" }}>Updated {comparisonNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
-          {[
-            { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
-            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthComparisonSales, change: monthSalesChange, previousLabel: "Previous month same period" },
-          ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {formatCurrency(item.previous)}</div>
-            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
-          </div>)}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
-          {[
-            { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
-            { title: "Previous Month vs This Month", left: "Previous month", right: "This month", a: previousMonthComparisonSales, b: monthComparisonSales },
-          ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
-            <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
-              {[{ label: chart.left, value: chart.a, color: "#9aa8c7" }, { label: chart.right, value: chart.b, color: "#6D4DFF" }].map((bar) => <div key={bar.label} style={{ display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", height: "100%", gap: 5 }}>
-                <b style={{ fontSize: 11, color: "#334155" }}>{formatCurrency(bar.value)}</b><div title={bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
-              </div>)}
-            </div>
-          </div>)}
-        </div>
-        <div style={{ marginTop: 20, padding: 18, border: "1px solid #e5eaf5", borderRadius: 18, background: "linear-gradient(145deg,#ffffff,#f6f8ff)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <div><strong style={{ color: "#172554", fontSize: 15 }}>Three-Month Daily Sales Comparison</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Daily net POS sales • this month vs previous two months</div></div>
-            <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
-          </div>
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 0 4px" }}>
-            {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#475569", fontSize: 11, fontWeight: 700 }}><i style={{ display: "inline-block", width: 19, height: 4, borderRadius: 4, background: month.color }} />{month.name} · {formatCurrency(month.total)}</span>)}
-          </div>
-          <svg viewBox="0 0 1000 280" role="img" aria-label="Three smooth daily sales lines comparing this month, last month and two months ago" style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
-            <defs>
-              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="3.5" /></filter>
-            </defs>
-            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(threeMonthMax * (3 - line) / 3).replace(".00","")}</text></g>)}
-            {threeMonthSeries.map((month) => <g key={month.key}>
-              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".16" filter="url(#ncsOwnerSalesGlow)" />
-              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-              {month.points.filter((point) => point.day === 1 || point.day === month.points.length || point.day % 5 === 0).map((point) => <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - Math.max(0, point.amount) / threeMonthMax * 190} r="4.5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.name}, day {point.day}: {formatCurrency(point.amount)}</title></circle>)}
-            </g>)}
-            {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
-          </svg>
-        </div>
-        <div style={{ marginTop: 14, padding: 18, border: "1px solid #dbe5f3", borderRadius: 16, background: "linear-gradient(135deg,#f4f8ff,#fffdf5)" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-            <div><strong style={{ color: "#102d60", fontSize: 14 }}>Sales Intelligence</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 3 }}>Insights calculated from recorded POS sales already loaded on this dashboard</div></div>
-            <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 13 }}>
-            {[
-              { label: "AVERAGE NET SALES / DAY", value: formatCurrency(currentMonthAveragePerDay), note: "Current month elapsed days" },
-              { label: "BEST SALES DAY", value: bestSalesDay.day ? formatCurrency(bestSalesDay.amount) : "—", note: bestSalesDay.day ? "Day " + bestSalesDay.day + " of this month" : "No recorded sales yet" },
-              { label: "ACTIVE SALES DAYS", value: String(currentMonthActiveDays), note: "Days with positive net sales" },
-              { label: "MONTH-TO-DATE CHANGE", value: monthSalesChange === null ? "—" : (monthSalesChange >= 0 ? "+" : "−") + Math.abs(monthSalesChange).toFixed(1) + "%", note: "Vs same elapsed period last month" },
-            ].map((item) => <div key={item.label} style={{ padding: "12px 13px", borderRadius: 12, border: "1px solid #e4eaf4", background: "#fff", minWidth: 0 }}>
-              <span style={{ display: "block", color: "#718096", fontSize: 9, fontWeight: 900, letterSpacing: .6 }}>{item.label}</span>
-              <strong style={{ display: "block", marginTop: 7, color: "#102d60", fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{item.value}</strong>
-              <small style={{ display: "block", marginTop: 4, color: "#7b8799", fontSize: 9 }}>{item.note}</small>
-            </div>)}
-          </div>
-        </div>
-        <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
-      </section>
+      
 
       <section className="analyticsGrid ncsAlertsOnly">
         <article className="panel alertPanel">
