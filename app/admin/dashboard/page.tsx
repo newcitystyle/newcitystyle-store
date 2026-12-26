@@ -8604,7 +8604,45 @@ function VisitorMetric({
         .dashboardPage.ncsAdvancedDashboard .executivePulseStrip{margin:0!important;border:1px solid #e3e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 4px 15px rgba(20,42,82,.04)!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead,.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{border-radius:0!important;box-shadow:none!important;border:0!important;border-right:1px solid #edf0f5!important;background:#fff!important;padding:16px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead{background:#0a2e73!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead span,.dashboardPage.ncsAdvancedDashboard .executivePulseLead strong,.dashboardPage.ncsAdvancedDashboard .executivePulseLead small{color:#fff!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric span{color:#7b62bd!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{color:#172b4d!important}.dashboardPage.ncsAdvancedDashboard .primaryKpis{gap:12px!important}.dashboardPage.ncsAdvancedDashboard :global(.businessKpi){min-height:118px!important;border-radius:15px!important;box-shadow:0 8px 20px rgba(20,42,82,.09)!important}.dashboardPage.ncsAdvancedDashboard .panel,.dashboardPage.ncsAdvancedDashboard .todayOwnerProfitPanel,.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel,.dashboardPage.ncsAdvancedDashboard .googleBusinessPanel,.dashboardPage.ncsAdvancedDashboard .quickActionsPanel,.dashboardPage.ncsAdvancedDashboard .visitorSummaryPanel{border:1px solid #e3e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 5px 18px rgba(20,42,82,.045)!important;color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .sectionHeader h2,.dashboardPage.ncsAdvancedDashboard .todayProfitHeader h2{color:#172b4d!important}.dashboardPage.ncsAdvancedDashboard .sectionHeader span,.dashboardPage.ncsAdvancedDashboard .todayProfitHeader span{color:#9a751d!important}.dashboardPage.ncsAdvancedDashboard .compactRow,.dashboardPage.ncsAdvancedDashboard .miniKpi,.dashboardPage.ncsAdvancedDashboard .todayProfitMetric,.dashboardPage.ncsAdvancedDashboard .profitMetricCard{border:1px solid #e9edf4!important;border-radius:10px!important;background:#f8f9fc!important;color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .compactRow strong,.dashboardPage.ncsAdvancedDashboard .miniKpi strong,.dashboardPage.ncsAdvancedDashboard .todayProfitMetric strong{color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .trendChart,.dashboardPage.ncsAdvancedDashboard .salesCandleStage{background:#f7f9fd!important;border:1px solid #e8edf5!important;border-radius:12px!important}
         @media(max-width:1050px){.ncsOwnerHeader{flex-wrap:wrap}.ncsHeaderStatus{order:3;width:100%}.ncsModuleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.ncsWelcomePanel{grid-template-columns:minmax(0,1fr) 190px}}
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard{padding:11px!important;gap:15px!important}.ncsOwnerHeader{padding:12px;gap:10px}.ncsBrandLockup{min-width:0}.ncsHeaderActions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ncsHeaderActions button,.ncsHeaderActions a{width:100%;box-sizing:border-box}.ncsWelcomePanel{grid-template-columns:1fr;padding:22px 18px;min-height:0}.ncsWelcomeAccent{display:none}.ncsWelcomeCopy h1{font-size:29px}.ncsWelcomeFacts{gap:7px}.ncsWelcomeFacts span{flex:1;min-width:110px}.ncsWelcomeFacts strong{font-size:14px}.ncsSectionHeading h2{font-size:19px}.ncsModuleGrid{grid-template-columns:1fr;gap:8px}.ncsModuleCard{min-height:76px;padding:12px}.dashboardPage.ncsAdvancedDashboard .executivePulseStrip{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardPage.ncsAdvancedDashboard .primaryKpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardPage.ncsAdvancedDashboard .analyticsGrid,.dashboardPage.ncsAdvancedDashboard .detailGrid,.dashboardPage.ncsAdvancedDashboard .commerceGrid{grid-template-columns:1fr!important}}
-      `}</style>
+      `}
+        /* Final contrast override for the six dashboard headline metrics */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders {
+          background:linear-gradient(145deg,#12366f 0%,#1b5885 100%) !important;
+          border:1px solid rgba(212,175,55,.30) !important;
+          border-left:1px solid rgba(212,175,55,.30) !important;
+          box-shadow:0 10px 24px rgba(10,35,82,.10) !important;
+          padding-left:18px !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::after {
+          content:none !important;display:none !important;
+          background-image:none !important;box-shadow:none !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span {
+          color:#f8dc83 !important;background:transparent !important;
+          border:0 !important;padding:0 !important;text-shadow:none !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong {
+          color:#ffffff !important;background:transparent !important;
+          border:0 !important;padding:0 !important;text-shadow:0 1px 2px rgba(0,0,0,.15) !important;
+          font-weight:950 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit strong {
+          color:#8ff0c5 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small {
+          color:rgba(255,255,255,.84) !important;background:transparent !important;
+          border:0 !important;padding:0 !important;
+        }
+
+</style>
     </div>
   );
 }
