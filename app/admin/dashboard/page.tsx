@@ -2125,9 +2125,9 @@ export default function AdminDashboardPage() {
     const supplierDueTotal = suppliers.reduce((sum, supplier) => sum + Math.max(0, toNumber(supplier.current_balance)), 0);
     const urgentStockCount = smartStockPredictions.filter((item) => item.risk === "OUT OF STOCK" || item.risk === "URGENT").length;
     const actions = [
-      { key: "stock", title: "Review urgent stock", detail: urgentStockCount ? urgentStockCount + " variants need immediate attention" : "No urgent stock alerts in tracked data", count: urgentStockCount, href: "/admin/inventory", priority: urgentStockCount ? 1 : 5 },
+      { key: "stock", title: "Review urgent stock", detail: urgentStockCount ? urgentStockCount + " variants need immediate attention" : "No urgent stock alerts in tracked data", count: urgentStockCount, href: "/admin/stock-intelligence", priority: urgentStockCount ? 1 : 5 },
       { key: "orders", title: "Process online orders", detail: "Pending orders awaiting review", count: Math.max(0, dashboardStats.pendingOrders), href: "/admin/orders", priority: dashboardStats.pendingOrders ? 2 : 5 },
-      { key: "customers", title: "Follow up customer dues", detail: formatCurrency(customerDueTotal) + " outstanding across " + creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length + " accounts", count: creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length, href: "/admin/customers", priority: customerDueTotal > 0 ? 3 : 5 },
+      { key: "customers", title: "Follow up customer dues", detail: formatCurrency(customerDueTotal) + " outstanding across " + creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length + " accounts", count: creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length, href: "/admin/customer-dues", priority: customerDueTotal > 0 ? 3 : 5 },
       { key: "suppliers", title: "Review supplier payables", detail: formatCurrency(supplierDueTotal) + " outstanding across " + suppliers.filter((s) => toNumber(s.current_balance) > 0).length + " suppliers", count: suppliers.filter((s) => toNumber(s.current_balance) > 0).length, href: "/admin/suppliers", priority: supplierDueTotal > 0 ? 4 : 5 },
     ];
     return actions.sort((a, b) => a.priority - b.priority);
