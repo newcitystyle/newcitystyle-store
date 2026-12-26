@@ -2034,6 +2034,36 @@ export default function AdminDashboardPage() {
     profitVariantRows,
   ]);
 
+  // Smart Stock Prediction: derived only from the already-loaded 30-day variant intelligence.
+  // Estimates are advisory and never write to inventory.
+  const smartStockPredictions = useMemo(() => {
+    const productNames = new Map(products.map((product) => [Number(product.id), getProductName(product)]));
+    const variantNames = new Map(profitVariantIdentityRows.map((row) => [Number(row.id), row.variant_name || row.sku || "Variant"]));
+    return profitVariantRows
+      .map((row) => {
+        const stock = Math.max(0, toNumber(row.current_stock));
+        const sold30d = Math.max(0, toNumber(row.sold_30d));
+        const dailySales = sold30d / 30;
+        const daysCover = dailySales > 0 ? stock / dailySales : null;
+        const needed14d = Math.ceil(dailySales * 14);
+        const suggestedQty = Math.max(0, needed14d - stock);
+        const risk = stock <= 0 && sold30d > 0 ? "OUT OF STOCK" : daysCover !== null && daysCover <= 7 ? "URGENT" : daysCover !== null && daysCover <= 14 ? "REORDER SOON" : "";
+        return {
+          key: String(row.variant_id),
+          product: productNames.get(Number(row.product_id)) || "Product",
+          variant: variantNames.get(Number(row.variant_id)) || "Variant",
+          stock,
+          sold30d,
+          daysCover,
+          suggestedQty,
+          risk,
+        };
+      })
+      .filter((row) => row.risk)
+      .sort((a, b) => (a.daysCover ?? 0) - (b.daysCover ?? 0))
+      .slice(0, 8);
+  }, [products, profitVariantIdentityRows, profitVariantRows]);
+
   const profitRevenue30d = dashboardProfitSummary.revenue;
   const grossProfit30d = dashboardProfitSummary.profit;
   const profitMargin30d =
@@ -3125,6 +3155,26 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f0f7ff,#fffdf5)", border: "1px solid #dce7f5" }}>
+        <div className="sectionHeader" style={{ marginBottom: 8 }}>
+          <div><span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>SMART STOCK PREDICTION</span><h2 style={{ marginTop: 5 }}>Reorder Before You Run Out</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Based on current stock and recorded sales over the last 30 days. Advisory only — no stock changes.</p></div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        {profitSummaryLoading ? <p style={{ color: "#64748b", fontSize: 12 }}>Preparing stock predictions…</p> : smartStockPredictions.length === 0 ? <p style={{ color: "#64748b", fontSize: 12 }}>No urgent reorder signals in the tracked 30-day stock data.</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10, marginTop: 14 }}>
+          {smartStockPredictions.map((item) => <div key={item.key} style={{ padding: 14, borderRadius: 13, background: "#fff", border: "1px solid #e2e8f0", minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><strong style={{ color: "#172554", fontSize: 13 }}>{item.product}</strong><span style={{ color: item.risk === "OUT OF STOCK" || item.risk === "URGENT" ? "#b91c1c" : "#a16207", fontSize: 9, fontWeight: 900 }}>{item.risk}</span></div>
+            <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>{item.variant}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>AVAILABLE STOCK</small><strong style={{ display: "block", color: "#102d60", fontSize: 19 }}>{item.stock}</strong></div>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>30-DAY SOLD</small><strong style={{ display: "block", color: "#102d60", fontSize: 19 }}>{item.sold30d}</strong></div>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>EST. DAYS LEFT</small><strong style={{ display: "block", color: "#102d60", fontSize: 16 }}>{item.daysCover === null ? "No recent sales" : item.daysCover.toFixed(1) + " days"}</strong></div>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>SUGGESTED TOP-UP</small><strong style={{ display: "block", color: "#087c62", fontSize: 16 }}>{item.suggestedQty} units</strong></div>
+            </div>
+          </div>)}
+        </div>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Planning estimate: average 30-day sales pace × 14 days, less current stock. Confirm supplier availability and actual shelf stock before purchasing.</p>
       </section>
 
       <section className="googleBusinessPanel">
