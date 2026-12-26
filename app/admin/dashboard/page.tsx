@@ -7795,7 +7795,40 @@ export default function AdminDashboardPage() {
                   .dashboardPage.ncsAdvancedDashboard .hero {min-height:0 !important;}
                   .dashboardPage.ncsAdvancedDashboard .ncsMatrixField {min-height:0 !important;}
                 }
-      `}/* PREMIUM COLOR SYSTEM — executive KPI, profit intelligence and quick actions */
+      `}/* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { position:relative!important; overflow:hidden!important; min-width:0!important; border:1px solid rgba(255,255,255,.8)!important; border-radius:14px!important; padding:16px!important; box-shadow:0 10px 24px rgba(25,45,90,.10)!important; isolation:isolate!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { position:relative!important; z-index:1!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span { color:rgba(255,255,255,.82)!important; font-size:9px!important; letter-spacing:1.1px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong { color:#fff!important; font-size:clamp(18px,1.55vw,25px)!important; line-height:1.2!important; overflow-wrap:anywhere!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { color:rgba(255,255,255,.82)!important; font-size:10px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:not(.profit):not(.money):not(.receivable):not(.payable):not(.orders):not(.attention) { background:linear-gradient(135deg,#174a9b,#3979d7)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit { background:linear-gradient(135deg,#087c62,#20b58b)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money { background:linear-gradient(135deg,#98621b,#d7a63d)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable { background:linear-gradient(135deg,#a33c70,#df6797)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable { background:linear-gradient(135deg,#9a4b25,#d77b43)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders { background:linear-gradient(135deg,#4b3b9c,#8069dc)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention { background:linear-gradient(135deg,#34465f,#60758f)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention.active { background:linear-gradient(135deg,#a52f35,#e15a55)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard { position:relative!important; overflow:hidden!important; border-width:1px!important; border-left-width:5px!important; box-shadow:0 8px 22px rgba(25,45,90,.07)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales { background:linear-gradient(120deg,#eef4ff,#fff)!important; border-left-color:#315bd4!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock { background:linear-gradient(120deg,#e9faf3,#fff)!important; border-left-color:#149b70!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers { background:linear-gradient(120deg,#fff0f6,#fff)!important; border-left-color:#d64c87!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance { background:linear-gradient(120deg,#fff7e8,#fff)!important; border-left-color:#d39a28!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit { background:linear-gradient(120deg,#e8f8fa,#fff)!important; border-left-color:#1594a0!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline { background:linear-gradient(120deg,#f2efff,#fff)!important; border-left-color:#7656ca!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales .ncsModuleIcon { background:#dce8ff!important;color:#174a9b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock .ncsModuleIcon { background:#d4f4e6!important;color:#087c62!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers .ncsModuleIcon { background:#ffe0ec!important;color:#a33c70!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance .ncsModuleIcon { background:#ffedc8!important;color:#98621b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit .ncsModuleIcon { background:#d9f1f4!important;color:#087e8b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline .ncsModuleIcon { background:#e6dfff!important;color:#6044b1!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { border-radius:16px!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after { width:6px!important; }
+        @media(max-width:760px){.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{min-height:88px!important;padding:12px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{font-size:17px!important}}
+/* PREMIUM COLOR SYSTEM — executive KPI, profit intelligence and quick actions */
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric{
           border:1px solid rgba(255,255,255,.24)!important;
           border-radius:18px!important;
@@ -10982,39 +11015,7 @@ function EmptyState({
         .dashboardPage.ncsAdvancedDashboard .ncsTrendDot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#315bd4}
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{padding:11px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{gap:6px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:9px 7px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{font-size:8px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{grid-template-columns:64px minmax(0,1fr)}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{height:205px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{font-size:9px}}
 
-        /* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { position:relative!important; overflow:hidden!important; min-width:0!important; border:1px solid rgba(255,255,255,.8)!important; border-radius:14px!important; padding:16px!important; box-shadow:0 10px 24px rgba(25,45,90,.10)!important; isolation:isolate!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span,
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong,
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { position:relative!important; z-index:1!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span { color:rgba(255,255,255,.82)!important; font-size:9px!important; letter-spacing:1.1px!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong { color:#fff!important; font-size:clamp(18px,1.55vw,25px)!important; line-height:1.2!important; overflow-wrap:anywhere!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { color:rgba(255,255,255,.82)!important; font-size:10px!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:not(.profit):not(.money):not(.receivable):not(.payable):not(.orders):not(.attention) { background:linear-gradient(135deg,#174a9b,#3979d7)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit { background:linear-gradient(135deg,#087c62,#20b58b)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money { background:linear-gradient(135deg,#98621b,#d7a63d)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable { background:linear-gradient(135deg,#a33c70,#df6797)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable { background:linear-gradient(135deg,#9a4b25,#d77b43)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders { background:linear-gradient(135deg,#4b3b9c,#8069dc)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention { background:linear-gradient(135deg,#34465f,#60758f)!important; }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention.active { background:linear-gradient(135deg,#a52f35,#e15a55)!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard { position:relative!important; overflow:hidden!important; border-width:1px!important; border-left-width:5px!important; box-shadow:0 8px 22px rgba(25,45,90,.07)!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales { background:linear-gradient(120deg,#eef4ff,#fff)!important; border-left-color:#315bd4!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock { background:linear-gradient(120deg,#e9faf3,#fff)!important; border-left-color:#149b70!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers { background:linear-gradient(120deg,#fff0f6,#fff)!important; border-left-color:#d64c87!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance { background:linear-gradient(120deg,#fff7e8,#fff)!important; border-left-color:#d39a28!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit { background:linear-gradient(120deg,#e8f8fa,#fff)!important; border-left-color:#1594a0!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline { background:linear-gradient(120deg,#f2efff,#fff)!important; border-left-color:#7656ca!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales .ncsModuleIcon { background:#dce8ff!important;color:#174a9b!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock .ncsModuleIcon { background:#d4f4e6!important;color:#087c62!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers .ncsModuleIcon { background:#ffe0ec!important;color:#a33c70!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance .ncsModuleIcon { background:#ffedc8!important;color:#98621b!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit .ncsModuleIcon { background:#d9f1f4!important;color:#087e8b!important; }
-        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline .ncsModuleIcon { background:#e6dfff!important;color:#6044b1!important; }
-        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { border-radius:16px!important; }
-        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after { width:6px!important; }
-        @media(max-width:760px){.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{min-height:88px!important;padding:12px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{font-size:17px!important}}
+        
       `}
 
         </style>
