@@ -3220,19 +3220,23 @@ export default function AdminDashboardPage() {
         </div>
         <div style={{ marginTop: 20, padding: 18, border: "1px solid #e5eaf5", borderRadius: 18, background: "linear-gradient(145deg,#ffffff,#f6f8ff)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <div><strong style={{ color: "#172554", fontSize: 15 }}>Daily Sales Line Graph</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Net POS sales • last {salesRange} days</div></div>
+            <div><strong style={{ color: "#172554", fontSize: 15 }}>Three-Month Daily Sales Comparison</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Daily net POS sales • this month vs previous two months</div></div>
             <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
           </div>
-          <svg viewBox="0 0 1000 280" role="img" aria-label={`Daily net POS sales line graph for the last ${salesRange} days`} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
+          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 0 4px" }}>
+            {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#475569", fontSize: 11, fontWeight: 700 }}><i style={{ display: "inline-block", width: 19, height: 4, borderRadius: 4, background: month.color }} />{month.name} · {formatCurrency(month.total)}</span>)}
+          </div>
+          <svg viewBox="0 0 1000 280" role="img" aria-label="Three smooth daily sales lines comparing this month, last month and two months ago" style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
             <defs>
-              <linearGradient id="ncsSalesLineFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4267d5" stopOpacity=".28" /><stop offset="100%" stopColor="#4267d5" stopOpacity="0" /></linearGradient>
-              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="4" /></filter>
+              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="3.5" /></filter>
             </defs>
-            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(trendMax * (3 - line) / 3).replace(".00","")}</text></g>)}
-            {salesTrend.length > 1 && <path d={`${salesTrendSmoothPath} L 978 244 L 28 244 Z`} fill="url(#ncsSalesLineFill)" />}
-            <path d={salesTrendSmoothPath} fill="none" stroke="#315bd4" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" opacity=".18" filter="url(#ncsOwnerSalesGlow)" />
-            <path d={salesTrendSmoothPath} fill="none" stroke="#315bd4" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
-            {salesTrend.map((point,index)=><g key={point.key}><circle cx={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} cy={244 - Math.max(0,point.amount) / trendMax * 204} r="5.5" fill="#fff" stroke="#315bd4" strokeWidth="3"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0 || index===salesTrend.length-1 || index%Math.max(1,Math.ceil(salesTrend.length/6))===0) && <text x={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
+            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(threeMonthMax * (3 - line) / 3).replace(".00","")}</text></g>)}
+            {threeMonthSeries.map((month) => <g key={month.key}>
+              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".16" filter="url(#ncsOwnerSalesGlow)" />
+              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+              {month.points.filter((point) => point.day === 1 || point.day === month.points.length || point.day % 5 === 0).map((point) => <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - Math.max(0, point.amount) / threeMonthMax * 190} r="4.5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.name}, day {point.day}: {formatCurrency(point.amount)}</title></circle>)}
+            </g>)}
+            {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
           </svg>
         </div>
         <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
