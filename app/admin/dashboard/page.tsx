@@ -2492,32 +2492,47 @@ export default function AdminDashboardPage() {
       />
       </section>
 
-      <section aria-label="Three month sales intelligence" style={{ margin: "0 0 18px", padding: "18px 20px 16px", border: "1px solid #dbe5f2", borderRadius: 20, background: "linear-gradient(135deg,#ffffff 0%,#f6f9ff 55%,#fffaf0 100%)", boxShadow: "0 12px 32px rgba(15,38,82,.08)" }}>
+      <section aria-label="Three month sales intelligence" style={{ margin: "0 0 18px", padding: "22px clamp(14px,2vw,26px) 18px", border: "1px solid #d7e2f2", borderRadius: 22, background: "linear-gradient(135deg,#ffffff 0%,#f4f8ff 52%,#fffaf0 100%)", boxShadow: "0 16px 38px rgba(15,38,82,.10)", overflow: "hidden" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <div><div style={{ color: "#b18a25", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>NEW CITY STYLE • OWNER INTELLIGENCE</div><strong style={{ display: "block", color: "#102d60", fontSize: 19, marginTop: 3 }}>3-Month Sales Performance</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Daily recorded net POS sales • each month uses its own scale for a clear trend</div></div>
-          <span style={{ padding: "7px 11px", borderRadius: 20, background: "#e9f8f1", color: "#087c62", fontSize: 10, fontWeight: 900 }}>● LIVE SALES DATA</span>
+          <div><div style={{ color: "#b18a25", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>NEW CITY STYLE • OWNER INTELLIGENCE</div><strong style={{ display: "block", color: "#102d60", fontSize: "clamp(19px,2vw,25px)", marginTop: 4 }}>3-Month Sales Performance</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>One unified daily sales graph • compare all three months on the same scale</div></div>
+          <span style={{ padding: "8px 12px", borderRadius: 20, background: "#e9f8f1", color: "#087c62", fontSize: 10, fontWeight: 900 }}>● LIVE SALES DATA</span>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10, marginTop: 15 }}>
-          {threeMonthSeries.map((month, index) => {
-            const max = Math.max(1, ...month.points.map((point) => Math.max(0, point.amount)));
-            const best = threeMonthHighlights[index];
-            const coords = month.points.map((point) => ({ x: 8 + ((point.day - 1) / Math.max(1, month.points.length - 1)) * 284, y: 86 - (Math.max(0, point.amount) / max) * 68 }));
-            const path = coords.length ? coords.map((point, pointIndex) => (pointIndex ? "L" : "M") + " " + point.x + " " + point.y).join(" ") : "";
-            return <div key={month.key} style={{ minWidth: 0, padding: "12px 12px 10px", border: "1px solid #e3eaf4", borderRadius: 15, background: "rgba(255,255,255,.92)", boxShadow: "0 4px 14px rgba(20,40,80,.04)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}><span style={{ color: "#475569", fontSize: 11, fontWeight: 800 }}>{month.name}</span><i style={{ width: 8, height: 8, borderRadius: 10, background: month.color, boxShadow: "0 0 0 4px " + month.glow }} /></div>
-              <strong style={{ display: "block", color: "#102d60", fontSize: 21, letterSpacing: -.5, marginTop: 5 }}>{formatCurrency(month.total)}</strong>
-              <svg viewBox="0 0 300 104" role="img" aria-label={month.name + " daily sales trend"} style={{ display: "block", width: "100%", height: 100, marginTop: 4, overflow: "visible" }}>
-                {[18,52,86].map((y) => <line key={y} x1="5" x2="295" y1={y} y2={y} stroke="#edf1f7" strokeDasharray="3 6" />)}
-                <path d={path} fill="none" stroke={month.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-                {coords.map((point, pointIndex) => <circle key={pointIndex} cx={point.x} cy={point.y} r={month.points[pointIndex].amount > 0 ? 2.8 : 1.5} fill={month.color} opacity={month.points[pointIndex].amount > 0 ? 1 : .35}><title>{month.name} • Day {month.points[pointIndex].day} • {formatCurrency(month.points[pointIndex].amount)}</title></circle>)}
-                <text x="8" y="101" fill="#94a3b8" fontSize="9">1</text><text x="150" y="101" textAnchor="middle" fill="#94a3b8" fontSize="9">15</text><text x="292" y="101" textAnchor="end" fill="#94a3b8" fontSize="9">{month.points.length}</text>
-              </svg>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, borderTop: "1px solid #edf1f7", paddingTop: 8, marginTop: 3 }}><span style={{ color: "#64748b", fontSize: 10 }}>Best sales day</span><strong style={{ color: "#102d60", fontSize: 10 }}>{best.day ? "Day " + best.day + " · " + formatCurrency(best.amount) : "—"}</strong></div>
-            </div>;
-          })}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, marginTop: 17 }}>
+          {threeMonthSeries.map((month, index) => <div key={month.key} style={{ minWidth: 0, padding: "12px 14px", border: "1px solid #e1e9f4", borderRadius: 14, background: "rgba(255,255,255,.88)", boxShadow: "0 5px 16px rgba(20,40,80,.04)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#64748b", fontSize: 10, fontWeight: 850 }}><i style={{ width: 9, height: 9, flex: "0 0 auto", borderRadius: 10, background: month.color, boxShadow: "0 0 0 4px " + month.glow }} />{month.label}</div>
+            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{formatCurrency(month.total)}</strong>
+            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>Best day: {threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—"}</span>
+          </div>)}
         </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 12, padding: "9px 11px", borderRadius: 11, background: "#eef3fb", color: "#52627a", fontSize: 10 }}>
-          <span>All three months shown with independent daily scales so quieter months remain readable.</span><span style={{ fontWeight: 800, color: "#102d60" }}>No bill, stock or dues changes</span>
+        <div style={{ marginTop: 16, padding: "14px 10px 8px", border: "1px solid #e3eaf4", borderRadius: 17, background: "linear-gradient(180deg,#fbfdff,#ffffff)", boxShadow: "inset 0 1px 0 #fff", minWidth: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 8px 5px" }}><strong style={{ color: "#263b5e", fontSize: 11 }}>DAILY SALES COMPARISON</strong><span style={{ color: "#94a3b8", fontSize: 9 }}>₹ INR · Day of month</span></div>
+          <svg viewBox="0 0 1000 330" role="img" aria-label="Combined daily sales line graph for the last three months" style={{ display: "block", width: "100%", height: "clamp(230px,32vw,365px)", overflow: "visible" }}>
+            <defs>
+              <linearGradient id="ncsSalesBlueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2563eb" stopOpacity=".16" /><stop offset="100%" stopColor="#2563eb" stopOpacity="0" /></linearGradient>
+              <linearGradient id="ncsSalesGoldFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d4af37" stopOpacity=".13" /><stop offset="100%" stopColor="#d4af37" stopOpacity="0" /></linearGradient>
+              <linearGradient id="ncsSalesGreenFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity=".13" /><stop offset="100%" stopColor="#10b981" stopOpacity="0" /></linearGradient>
+            </defs>
+            {[0,1,2,3,4].map((tick) => { const y = 28 + tick * 62; const value = threeMonthMax * (4 - tick) / 4; return <g key={tick}><line x1="66" x2="970" y1={y} y2={y} stroke="#e8eef6" strokeDasharray="4 7" /><text x="56" y={y+4} textAnchor="end" fill="#8491a5" fontSize="11">{value >= 1000 ? "₹" + (value/1000).toFixed(0) + "k" : "₹" + Math.round(value)}</text></g>; })}
+            {[1,5,10,15,20,25,31].map((day) => <g key={day}><line x1={74+((day-1)/30)*880} x2={74+((day-1)/30)*880} y1="28" y2="276" stroke="#f0f3f8" strokeDasharray="2 8" /><text x={74+((day-1)/30)*880} y="302" textAnchor="middle" fill="#8491a5" fontSize="11">{day}</text></g>)}
+            {threeMonthSeries.map((month,index) => {
+              const coords = month.points.map(point => ({ x: 74 + ((point.day-1)/30)*880, y: 276 - (Math.max(0,point.amount)/threeMonthMax)*248 }));
+              const path = coords.length ? coords.map((point,i) => (i ? "L " : "M ") + point.x + " " + point.y).join(" ") : "";
+              const fillPath = path ? path + " L " + coords[coords.length-1].x + " 276 L " + coords[0].x + " 276 Z" : "";
+              const fill = index===0 ? "url(#ncsSalesBlueFill)" : index===1 ? "url(#ncsSalesGoldFill)" : "url(#ncsSalesGreenFill)";
+              return <g key={month.key}>
+                <path d={fillPath} fill={fill} />
+                <path d={path} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                {coords.map((point,i) => month.points[i].amount>0 ? <circle key={i} cx={point.x} cy={point.y} r="3.5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.label} · Day {month.points[i].day} · {formatCurrency(month.points[i].amount)}</title></circle> : null)}
+              </g>;
+            })}
+            <line x1="66" x2="970" y1="276" y2="276" stroke="#cbd5e1" strokeWidth="1.2" />
+          </svg>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "12px 25px", flexWrap: "wrap", padding: "3px 8px 8px" }}>
+            {threeMonthSeries.map(month => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#52627b", fontSize: 10, fontWeight: 800 }}><i style={{ width: 23, height: 4, borderRadius: 4, background: month.color }} />{month.label}</span>)}
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#edf3fb", color: "#52627a", fontSize: 10 }}>
+          <span>All three months share one scale for a true daily comparison. Hover over a point to see its exact sales.</span><span style={{ fontWeight: 850, color: "#102d60" }}>No bill, stock or dues changes</span>
         </div>
       </section>
 
