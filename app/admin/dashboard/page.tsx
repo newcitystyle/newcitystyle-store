@@ -3062,179 +3062,11 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      <section className="primaryKpis">
-        <BusinessKpi
-          icon="₹"
-          label="Today Sales"
-          value={formatCurrency(business.todaySales)}
-          note={`${business.todayBills} transaction${
-            business.todayBills === 1 ? "" : "s"
-          } today${
-            business.todayExchangeCount > 0
-              ? ` • ${business.todayExchangeCount} exchange`
-              : ""
-          }`}
-          tone="blue"
-        />
-        <BusinessKpi
-          icon="↗"
-          label="This Month Sales"
-          value={formatCurrency(business.monthSales)}
-          note={`${business.monthBills} transactions${
-            business.monthExchangeCount > 0
-              ? ` • ${business.monthExchangeCount} exchange`
-              : ""
-          }`}
-          tone="gold"
-        />
-        <BusinessKpi
-          icon="↓"
-          label="Total Receivable"
-          value={formatCurrency(business.totalReceivable)}
-          note={`${
-            creditAccounts.filter(
-              (account) =>
-                toNumber(account.current_balance) > 0,
-            ).length
-          } customers pending`}
-          tone="green"
-        />
-        <BusinessKpi
-          icon="↑"
-          label="Total Payable"
-          value={formatCurrency(business.totalPayable)}
-          note={`${
-            suppliers.filter(
-              (supplier) =>
-                toNumber(supplier.current_balance) > 0,
-            ).length
-          } suppliers pending`}
-          tone="red"
-        />
-      </section>
+      
 
-      <section className="todayOwnerProfitPanel">
-        <div className="todayProfitGlow" aria-hidden="true" />
+      
 
-        <div className="todayProfitHeader">
-          <div>
-            <span>TODAY • OWNER PROFIT SNAPSHOT</span>
-            <h2>Today&apos;s Actual Profit</h2>
-            <p>
-              Private registered-stock profit from completed bills.
-              MRP is never used and Quick Items are excluded.
-            </p>
-          </div>
-
-          <Link
-            href="/admin/owner-control"
-            className="todayProfitOpenButton"
-          >
-            Open Owner Control Center →
-          </Link>
-        </div>
-
-        {todayOwnerProfitLoading ? (
-          <div className="todayProfitLoading">
-            Reading today&apos;s completed bill profit...
-          </div>
-        ) : (
-          <div className="todayProfitGrid">
-            <div className="todayProfitMetric heroMetric">
-              <span>ACTUAL PROFIT</span>
-              <strong
-                className={
-                  todayOwnerProfit.actualProfit < 0
-                    ? "negative"
-                    : "positive"
-                }
-              >
-                {formatCurrency(todayOwnerProfit.actualProfit)}
-              </strong>
-              <small>
-                Registered revenue − registered purchase cost
-              </small>
-            </div>
-
-            <div className="todayProfitMetric">
-              <span>PROFIT MARGIN</span>
-              <strong>{todayOwnerProfit.margin.toFixed(1)}%</strong>
-              <small>Today&apos;s tracked registered-stock margin</small>
-            </div>
-
-            <div className="todayProfitMetric">
-              <span>TRACKED BILLS</span>
-              <strong>{todayOwnerProfit.trackedBills}</strong>
-              <small>
-                {formatCurrency(todayOwnerProfit.trackedBillValue)} bill value
-              </small>
-            </div>
-
-            <div className="todayProfitMetric">
-              <span>REGISTERED REVENUE</span>
-              <strong>
-                {formatCurrency(todayOwnerProfit.registeredRevenue)}
-              </strong>
-              <small>
-                Purchase cost {formatCurrency(todayOwnerProfit.purchaseCost)}
-              </small>
-            </div>
-
-            <div className="todayProfitMetric warning">
-              <span>LOW PROFIT ALERTS</span>
-              <strong>{todayOwnerProfit.lowProfitAlerts}</strong>
-              <small>Pre-bill margin warnings today</small>
-            </div>
-
-            <div className="todayProfitMetric danger">
-              <span>LOSS ALERTS</span>
-              <strong>{todayOwnerProfit.lossAlerts}</strong>
-              <small>Below purchase-cost warnings today</small>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="secondaryKpis">
-        <MiniKpi
-          label="Cash Balance"
-          motion="cash"
-          value={formatCurrency(business.cashBalance)}
-          note="Current month estimate"
-        />
-        <MiniKpi
-          label="Digital Balance"
-          motion="digital"
-          value={formatCurrency(business.digitalBalance)}
-          note="UPI / Card / Bank"
-        />
-        <MiniKpi
-          label="Today Expenses"
-          motion="expense"
-          value={formatCurrency(business.todayExpenses)}
-          note="Daily expense book"
-        />
-        <MiniKpi
-          label="Month Expenses"
-          motion="expense"
-          value={formatCurrency(business.monthExpenses)}
-          note="All expense categories"
-        />
-        <MiniKpi
-          label="Month Purchases"
-          motion="purchase"
-          value={formatCurrency(business.monthPurchases)}
-          note="Supplier stock purchases"
-        />
-        <MiniKpi
-          label="Est. Operating Profit"
-          motion={business.estimatedOperatingProfit >= 0 ? "profit" : "loss"}
-          value={formatCurrency(
-            business.estimatedOperatingProfit,
-          )}
-          note="Sales − purchases − expenses"
-        />
-      </section>
+      
 
       <section className="profitIntelligencePanel">
         <div className="profitGlow" aria-hidden="true" />
@@ -3294,7 +3126,13 @@ export default function AdminDashboardPage() {
         )}
       </section>
 
-      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f0f7ff,#fffdf5)", border: "1px solid #dce7f5" }}>
+            <details style={{ margin: "0 0 22px", border: "1px solid #dce5f2", borderRadius: 18, background: "#fff", overflow: "hidden" }}>
+        <summary style={{ cursor: "pointer", listStyle: "none", padding: "17px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, background: "linear-gradient(110deg,#0a2e73,#164d78)", color: "#fff" }}>
+          <span><strong style={{ display: "block", fontSize: 15 }}>Advanced Business Intelligence</strong><small style={{ display: "block", marginTop: 4, color: "#dce8f7", fontSize: 11 }}>Stock prediction • customer insights • sales growth • product performance</small></span>
+          <span style={{ color: "#f1d98b", fontSize: 11, fontWeight: 900 }}>OPEN INSIGHTS ↓</span>
+        </summary>
+        <div style={{ padding: "16px 16px 2px" }}>
+<section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f0f7ff,#fffdf5)", border: "1px solid #dce7f5" }}>
         <div className="sectionHeader" style={{ marginBottom: 8 }}>
           <div><span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>SMART STOCK PREDICTION</span><h2 style={{ marginTop: 5 }}>Reorder Before You Run Out</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Based on current stock and recorded sales over the last 30 days. Advisory only — no stock changes.</p></div>
           <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
@@ -3455,7 +3293,10 @@ export default function AdminDashboardPage() {
         <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Phone number is used to match customers where available, otherwise name. This list is based only on identified customers and loaded successful POS bills; it does not send messages or modify customer records.</p>
       </section>
 
-      <section className="googleBusinessPanel">
+              </div>
+      </details>
+
+<section className="googleBusinessPanel">
         <div className="sectionHeader">
           <div>
             <span>GOOGLE BUSINESS</span>
