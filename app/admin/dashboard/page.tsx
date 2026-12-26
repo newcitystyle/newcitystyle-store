@@ -2034,6 +2034,33 @@ export default function AdminDashboardPage() {
     profitVariantRows,
   ]);
 
+  // Best-selling product intelligence from existing 30-day variant rows; no new database reads.
+  const bestSellingProducts = useMemo(() => {
+    const names = new Map(products.map((product) => [Number(product.id), getProductName(product)]));
+    const grouped = new Map<number, { productId: number; name: string; sold: number; revenue: number; cost: number }>();
+    profitVariantRows.forEach((row) => {
+      const productId = Number(row.product_id);
+      if (!Number.isFinite(productId)) return;
+      const sold = Math.max(0, toNumber(row.sold_30d));
+      const revenue = Math.max(0, toNumber(row.revenue_30d));
+      const cost = Math.max(0, toNumber(row.weighted_purchase_cost)) * sold;
+      const current = grouped.get(productId) || { productId, name: names.get(productId) || "Product", sold: 0, revenue: 0, cost: 0 };
+      current.sold += sold;
+      current.revenue += revenue;
+      current.cost += cost;
+      grouped.set(productId, current);
+    });
+    const ranked = Array.from(grouped.values()).filter((row) => row.sold > 0).sort((a, b) => b.sold - a.sold);
+    const totalUnits = ranked.reduce((sum, row) => sum + row.sold, 0);
+    const totalRevenue = ranked.reduce((sum, row) => sum + row.revenue, 0);
+    return {
+      top: ranked.slice(0, 5).map((row) => ({ ...row, share: totalUnits > 0 ? row.sold / totalUnits * 100 : 0, profit: row.revenue - row.cost })),
+      totalUnits,
+      totalRevenue,
+      trackedProducts: ranked.length,
+    };
+  }, [products, profitVariantRows]);
+
   // Smart Stock Prediction: derived only from the already-loaded 30-day variant intelligence.
   // Estimates are advisory and never write to inventory.
   const smartStockPredictions = useMemo(() => {
@@ -3319,6 +3346,30 @@ export default function AdminDashboardPage() {
           </div>)}
         </div>
         <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Action idea: test a small product display or customer reminder on a weaker weekday, then compare the next 30 days. Each weekday shows its total across the last 30 days and its average per occurrence (for example, average per Sunday). This is a historical average, not a forecast.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#fff,#f7f9ff)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>BEST-SELLING PRODUCTS INTELLIGENCE</span>
+            <h2 style={{ marginTop: 5 }}>What Customers Are Buying</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Top products ranked by recorded units sold in the last 30 days.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>EXISTING DATA ONLY</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 13 }}>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>TRACKED PRODUCTS SOLD</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{bestSellingProducts.trackedProducts}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>UNITS SOLD • 30 DAYS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{bestSellingProducts.totalUnits.toLocaleString("en-IN")}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>TRACKED REVENUE</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{formatCurrency(bestSellingProducts.totalRevenue)}</strong></div>
+        </div>
+        {bestSellingProducts.top.length ? <div style={{ display: "grid", gap: 8 }}>
+          {bestSellingProducts.top.map((product, index) => <div key={product.productId} style={{ display: "grid", gridTemplateColumns: "30px minmax(0,1fr) auto", alignItems: "center", gap: 10, padding: 11, borderRadius: 11, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <strong style={{ color: "#a17b20", fontSize: 15 }}>#{index + 1}</strong>
+            <div style={{ minWidth: 0 }}><strong style={{ display: "block", color: "#102d60", fontSize: 12 }}>{product.name}</strong><span style={{ color: "#64748b", fontSize: 10 }}>{product.sold.toLocaleString("en-IN")} units • {product.share.toFixed(1)}% of tracked units</span><div style={{ height: 4, marginTop: 6, borderRadius: 8, background: "#e8edf5", overflow: "hidden" }}><div style={{ height: "100%", width: product.share + "%", background: "#0a2e73" }} /></div></div>
+            <div style={{ textAlign: "right" }}><strong style={{ color: "#087c62", fontSize: 12 }}>{formatCurrency(product.revenue)}</strong><small style={{ display: "block", color: "#64748b", fontSize: 9 }}>Tracked gross profit {formatCurrency(product.profit)}</small></div>
+          </div>)}
+        </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No product-level sales rows are available in the currently loaded intelligence data.</p>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Ranking uses tracked 30-day variant intelligence grouped by product. Revenue and gross profit include only rows with available purchase-cost tracking; use this as a guide, not a complete audited product ledger.</p>
       </section>
 
       <section className="googleBusinessPanel">
