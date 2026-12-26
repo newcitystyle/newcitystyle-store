@@ -2456,6 +2456,23 @@ export default function AdminDashboardPage() {
       />
       </section>
 
+      <section aria-label="Three month sales trend" style={{ margin: "0 0 18px", padding: "13px 16px 10px", border: "1px solid #dce5f2", borderRadius: 16, background: "linear-gradient(120deg,#ffffff,#f5f8ff)", boxShadow: "0 5px 18px rgba(25,45,90,.05)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div><strong style={{ color: "#102d60", fontSize: 13 }}>3-Month Sales Trend</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 2 }}>Daily net POS sales comparison</div></div>
+          <span style={{ color: "#64748b", fontSize: 10 }}>ACTUAL SALES</span>
+        </div>
+        <div style={{ display: "flex", gap: 13, flexWrap: "wrap", marginTop: 8 }}>
+          {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#475569", fontSize: 10, fontWeight: 700 }}><i style={{ width: 13, height: 3, borderRadius: 3, background: month.color }} />{month.name}: {formatCurrency(month.total)}</span>)}
+        </div>
+        <svg viewBox="0 0 1000 280" role="img" aria-label="Daily sales trend for this month and previous two months" style={{ display: "block", width: "100%", height: 112, marginTop: 2, overflow: "visible" }}>
+          {[0,1,2,3].map((line) => <line key={line} x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" />)}
+          {threeMonthSeries.map((month) => <g key={month.key}>
+            <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" opacity=".12" />
+            <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </g>)}
+        </svg>
+      </section>
+
       <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
         <div className="sectionHeader" style={{ marginBottom: 18 }}>
           <div><span style={{ color: "#6D4DFF", fontWeight: 800, letterSpacing: 1.2 }}>OWNER BUSINESS INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Business Growth & Comparisons</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>POS net sales • same-time comparisons • India local time</p></div>
@@ -2482,27 +2499,6 @@ export default function AdminDashboardPage() {
               </div>)}
             </div>
           </div>)}
-        </div>
-        <div style={{ marginTop: 20, padding: 18, border: "1px solid #e5eaf5", borderRadius: 18, background: "linear-gradient(145deg,#ffffff,#f6f8ff)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <div><strong style={{ color: "#172554", fontSize: 15 }}>Three-Month Daily Sales Comparison</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Daily net POS sales • this month vs previous two months</div></div>
-            <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
-          </div>
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 0 4px" }}>
-            {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#475569", fontSize: 11, fontWeight: 700 }}><i style={{ display: "inline-block", width: 19, height: 4, borderRadius: 4, background: month.color }} />{month.name} · {formatCurrency(month.total)}</span>)}
-          </div>
-          <svg viewBox="0 0 1000 280" role="img" aria-label="Three smooth daily sales lines comparing this month, last month and two months ago" style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
-            <defs>
-              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="3.5" /></filter>
-            </defs>
-            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(threeMonthMax * (3 - line) / 3).replace(".00","")}</text></g>)}
-            {threeMonthSeries.map((month) => <g key={month.key}>
-              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".16" filter="url(#ncsOwnerSalesGlow)" />
-              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-              {month.points.filter((point) => point.day === 1 || point.day === month.points.length || point.day % 5 === 0).map((point) => <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - Math.max(0, point.amount) / threeMonthMax * 190} r="4.5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.name}, day {point.day}: {formatCurrency(point.amount)}</title></circle>)}
-            </g>)}
-            {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
-          </svg>
         </div>
         <div style={{ marginTop: 14, padding: 18, border: "1px solid #dbe5f3", borderRadius: 16, background: "linear-gradient(135deg,#f4f8ff,#fffdf5)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
