@@ -1724,6 +1724,91 @@ export default function AdminDashboardPage() {
     ...salesTrend.map((point) => point.amount),
   );
 
+  const threeMonthSales = useMemo(() => {
+    return [0, 1, 2].map((monthOffset) => {
+      const monthDate = new Date(
+        todayStart.getFullYear(),
+        todayStart.getMonth() - monthOffset,
+        1,
+      );
+      const year = monthDate.getFullYear();
+      const monthIndex = monthDate.getMonth();
+      const dayCount = new Date(year, monthIndex + 1, 0).getDate();
+      const points = Array.from({ length: dayCount }, (_, dayIndex) => {
+        const day = new Date(year, monthIndex, dayIndex + 1);
+        const key = dateKey(day);
+        const sales = successfulPosSales
+          .filter((sale) => {
+            if (!sale.created_at) return false;
+            const date = new Date(sale.created_at);
+            return !Number.isNaN(date.getTime()) && dateKey(date) === key;
+          })
+          .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+        const refunds = posRefunds
+          .filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed")
+          .filter((row) => {
+            const sourceDate = row.refunded_at || row.created_at;
+            if (!sourceDate) return false;
+            const date = new Date(sourceDate);
+            return !Number.isNaN(date.getTime()) && dateKey(date) === key;
+          })
+          .reduce((sum, row) => sum + Math.max(0, toNumber(row.amount)), 0);
+        const exchanges = exchangeSettlements
+          .filter((row) => (row.settlement_status || "completed").trim().toLowerCase() !== "cancelled")
+          .filter((row) => {
+            if (!row.created_at) return false;
+            const date = new Date(row.created_at);
+            return !Number.isNaN(date.getTime()) && dateKey(date) === key;
+          })
+          .reduce((sum, row) => {
+            const amount = Math.max(0, toNumber(row.difference_amount));
+            const direction = (row.settlement_direction || "").trim().toLowerCase();
+            return direction === "collect" ? sum + amount : direction === "refund" ? sum - amount : sum;
+          }, 0);
+        return { day: dayIndex + 1, amount: sales - refunds + exchanges };
+      });
+      return {
+        key: dateKey(monthDate).slice(0, 7),
+        label: monthDate.toLocaleDateString("en-IN", { month: "long", year: "numeric" }),
+        shortLabel: monthDate.toLocaleDateString("en-IN", { month: "short" }),
+        total: points.reduce((sum, point) => sum + point.amount, 0),
+        points,
+      };
+    });
+  }, [exchangeSettlements, posRefunds, successfulPosSales, todayStart]);
+
+  const threeMonthMax = Math.max(
+    1,
+    ...threeMonthSales.flatMap((month) => month.points.map((point) => Math.max(0, point.amount))),
+  );
+  const threeMonthSeries = [
+    { ...threeMonthSales[0], color: "#2563EB", glow: "rgba(37,99,235,.32)", name: "This month" },
+    { ...threeMonthSales[1], color: "#D4AF37", glow: "rgba(212,175,55,.28)", name: "Last month" },
+    { ...threeMonthSales[2], color: "#10B981", glow: "rgba(16,185,129,.25)", name: "2 months ago" },
+  ];
+  const threeMonthPath = (points: { day: number; amount: number }[]) => {
+    const coords = points.map((point) => ({
+      x: 34 + ((point.day - 1) / 30) * 900,
+      y: 232 - (Math.max(0, point.amount) / threeMonthMax) * 190,
+    }));
+    if (!coords.length) return "";
+    if (coords.length === 1) return `M ${coords[0].x} ${coords[0].y}`;
+    let path = `M ${coords[0].x} ${coords[0].y}`;
+    for (let index = 0; index < coords.length - 1; index += 1) {
+      const previous = coords[Math.max(0, index - 1)];
+      const current = coords[index];
+      const next = coords[index + 1];
+      const after = coords[Math.min(coords.length - 1, index + 2)];
+      const controlOneX = current.x + (next.x - previous.x) / 6;
+      const controlOneY = current.y + (next.y - previous.y) / 6;
+      const controlTwoX = next.x - (after.x - current.x) / 6;
+      const controlTwoY = next.y - (after.y - current.y) / 6;
+      path += ` C ${controlOneX} ${controlOneY}, ${controlTwoX} ${controlTwoY}, ${next.x} ${next.y}`;
+    }
+    return path;
+  };
+
+
   // Like-for-like comparisons: same clock time today/yesterday and same elapsed month period.
   const comparisonNow = new Date();
   const comparisonYesterdayEnd = new Date(comparisonNow.getTime() - 24 * 60 * 60 * 1000);
@@ -3138,39 +3223,51 @@ export default function AdminDashboardPage() {
               <h2>Sales Trend</h2>
             </div>
 
-            <select
-              value={salesRange}
-              onChange={(event) =>
-                setSalesRange(
-                  Number(event.target.value) as 7 | 14 | 30,
-                )
-              }
-            >
-              <option value={7}>Last 7 days</option>
-              <option value={14}>Last 14 days</option>
-              <option value={30}>Month view • 30 days</option>
-            </select>
+            <span className="ncsThreeMonthBadge">90-DAY COMPARISON</span>
           </div>
 
-          <div className="ncsSalesTrendPro">
+          <div className="ncsSalesTrendPro ncsThreeMonthSalesPro">
             <div className="ncsSalesTrendSummary">
-              <div><span>NET SALES IN SELECTED PERIOD</span><strong>{formatCurrency(salesTrend.reduce((sum, point) => sum + point.amount, 0))}</strong></div>
-              <div><span>DAILY AVERAGE</span><strong>{formatCurrency(salesTrend.length ? salesTrend.reduce((sum, point) => sum + point.amount, 0) / salesTrend.length : 0)}</strong></div>
-              <div><span>BEST SALES DAY</span><strong>{formatCurrency(Math.max(0, ...salesTrend.map(point => point.amount)))}</strong></div>
+              {threeMonthSeries.map((month) => (
+                <div key={month.key} style={{ borderTop: `3px solid ${month.color}` }}>
+                  <span>{month.name.toUpperCase()} • {month.shortLabel.toUpperCase()}</span>
+                  <strong>{formatCurrency(month.total)}</strong>
+                </div>
+              ))}
             </div>
-            <div className="ncsSalesTrendChart">
-              <div className="ncsSalesTrendYAxis" aria-hidden="true">{[3,2,1,0].map(level => <span key={level}>{formatCurrency(trendMax * level / 3).replace(".00","")}</span>)}</div>
-              <svg viewBox="0 0 960 280" role="img" aria-label={`Net POS sales over the last ${salesRange} days`} preserveAspectRatio="none">
-                <defs><linearGradient id="ncsTrendArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#315bd4" stopOpacity=".28"/><stop offset="100%" stopColor="#315bd4" stopOpacity=".015"/></linearGradient><linearGradient id="ncsTrendStroke" x1="0" x2="1"><stop offset="0%" stopColor="#0a2e73"/><stop offset="100%" stopColor="#27a7a0"/></linearGradient></defs>
-                {[20,94,168,242].map(y=><line key={y} x1="12" x2="948" y1={y} y2={y} stroke="#dce5f2" strokeDasharray="5 7" />)}
-                {salesTrend.length>0 && <>
-                  <polygon points={`12,242 ${salesTrend.map((point,index)=>`${12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))},${242-Math.max(0,point.amount)/trendMax*210}`).join(" ")} 948,242`} fill="url(#ncsTrendArea)"/>
-                  <polyline points={salesTrend.map((point,index)=>`${12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))},${242-Math.max(0,point.amount)/trendMax*210}`).join(" ")} fill="none" stroke="url(#ncsTrendStroke)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
-                  {salesTrend.map((point,index)=><g key={point.key}><circle cx={12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))} cy={242-Math.max(0,point.amount)/trendMax*210} r="6" fill="#fff" stroke="#0a2e73" strokeWidth="3"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0||index===salesTrend.length-1||index%Math.max(1,Math.ceil(salesTrend.length/6))===0)&&<text x={12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
-                </>}
+            <div className="ncsThreeMonthChartHeading">
+              <div><strong>Daily sales rhythm</strong><span>Same day-of-month alignment • net POS sales</span></div>
+              <span className="ncsThreeMonthLive"><i /> ACTUAL BILLING DATA</span>
+            </div>
+            <div className="ncsThreeMonthChart">
+              <div className="ncsThreeMonthYAxis" aria-hidden="true">
+                {[3, 2, 1, 0].map((level) => <span key={level}>{formatCurrency(threeMonthMax * level / 3).replace(".00", "")}</span>)}
+              </div>
+              <svg viewBox="0 0 960 270" role="img" aria-label="Three smooth daily net sales lines comparing this month, last month and two months ago" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="ncsThreeMonthBlueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2563EB" stopOpacity=".16" /><stop offset="100%" stopColor="#2563EB" stopOpacity="0" /></linearGradient>
+                  <filter id="ncsThreeMonthGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" /></filter>
+                </defs>
+                {[42, 105, 168, 232].map((y) => <line key={y} x1="34" x2="934" y1={y} y2={y} stroke="#dbe5f2" strokeDasharray="3 8" />)}
+                {[1, 5, 10, 15, 20, 25, 31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="258" textAnchor="middle" fill="#7b8ba4" fontSize="11">{day}</text>)}
+                {threeMonthSeries[0].points.length > 1 && <path d={`${threeMonthPath(threeMonthSeries[0].points)} L 934 232 L 34 232 Z`} fill="url(#ncsThreeMonthBlueFill)" />}
+                {threeMonthSeries.map((month) => (
+                  <g key={month.key}>
+                    <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".2" filter="url(#ncsThreeMonthGlow)" />
+                    <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+                    {month.points.filter((point) => [1, 7, 14, 21, 28].includes(point.day)).map((point) => (
+                      <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - (Math.max(0, point.amount) / threeMonthMax) * 190} r="4.2" fill="#fff" stroke={month.color} strokeWidth="2.5">
+                        <title>{month.label}, day {point.day}: {formatCurrency(point.amount)}</title>
+                      </circle>
+                    ))}
+                  </g>
+                ))}
               </svg>
             </div>
-            <div className="ncsSalesTrendFooter"><span><i className="ncsTrendDot" /> Net sales by day</span><span>Peak: {salesTrend.reduce((best, point) => point.amount > best.amount ? point : best, {key:"",label:"—",amount:0}).label}</span><span>Zero-sales days remain visible</span></div>
+            <div className="ncsThreeMonthLegend">
+              {threeMonthSeries.map((month) => <span key={month.key}><i style={{ background: month.color, boxShadow: `0 0 10px ${month.glow}` }} />{month.name} <b>{formatCurrency(month.total)}</b></span>)}
+            </div>
+            <p className="ncsThreeMonthNote">Each line uses actual completed POS sales, less completed refunds, plus exchange collection/refund differences. The current month shows month-to-date; previous months show their full month. No estimates are added.</p>
           </div>
         </article>
 
@@ -10768,6 +10865,21 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
         }
 
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthBadge{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid rgba(212,175,55,.45);border-radius:999px;background:linear-gradient(120deg,#fff9e7,#fff);color:#8b6b12;font-size:10px;font-weight:900;letter-spacing:1px}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 2px 10px}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading strong{display:block;color:#132d57;font-size:15px;font-weight:900}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading span{display:block;color:#74839a;font-size:10px;margin-top:3px}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading .ncsThreeMonthLive{display:inline-flex;align-items:center;gap:7px;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.7px}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLive i{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12)}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChart{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:stretch;min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthYAxis{display:flex;flex-direction:column;justify-content:space-between;padding:0 8px 34px 0;color:#718096;font-size:10px;text-align:right}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChart svg{display:block;width:100%;height:clamp(220px,29vw,340px);overflow:visible}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLegend{display:flex;gap:14px 22px;flex-wrap:wrap;padding:12px 4px 2px;border-top:1px solid #e8eef7}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLegend>span{display:inline-flex;align-items:center;gap:7px;color:#52627b;font-size:10px;font-weight:700}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLegend i{width:9px;height:9px;border-radius:50%}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLegend b{color:#152d53;font-size:11px}
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthNote{margin:11px 2px 0;color:#8290a5;font-size:9px;line-height:1.55}
+        @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChart{grid-template-columns:62px minmax(0,1fr)}.dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChart svg{height:230px}.dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLegend{gap:9px 13px}.dashboardPage.ncsAdvancedDashboard .ncsThreeMonthLegend>span{font-size:9px}}
         .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{margin-top:14px;padding:18px;border:1px solid #dce6f5;border-radius:17px;background:linear-gradient(180deg,#f7faff,#fff);min-width:0}
         .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
         .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:13px 15px;border:1px solid #e2eaf6;border-radius:12px;background:#fff;min-width:0}
