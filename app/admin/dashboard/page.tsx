@@ -3114,6 +3114,19 @@ export default function AdminDashboardPage() {
             </div>
           </div>)}
         </div>
+        <div style={{ marginTop: 20, padding: 18, border: "1px solid #e5eaf5", borderRadius: 18, background: "linear-gradient(145deg,#ffffff,#f6f8ff)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div><strong style={{ color: "#172554", fontSize: 15 }}>Daily Sales Line Graph</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Net POS sales • last {salesRange} days</div></div>
+            <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
+          </div>
+          <svg viewBox="0 0 1000 280" role="img" aria-label={`Daily net POS sales line graph for the last ${salesRange} days`} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
+            <defs><linearGradient id="ncsSalesLineFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#4267d5" stopOpacity=".25" /><stop offset="100%" stopColor="#4267d5" stopOpacity="0" /></linearGradient></defs>
+            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="5 7" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(trendMax * (3 - line) / 3).replace(".00","")}</text></g>)}
+            <polygon points={`28,244 ${salesTrend.map((point,index)=>`${28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))},${244 - Math.max(0,point.amount) / trendMax * 204}`).join(" ")} 978,244`} fill="url(#ncsSalesLineFill)" />
+            <polyline points={salesTrend.map((point,index)=>`${28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))},${244 - Math.max(0,point.amount) / trendMax * 204}`).join(" ")} fill="none" stroke="#315bd4" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+            {salesTrend.map((point,index)=><g key={point.key}><circle cx={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} cy={244 - Math.max(0,point.amount) / trendMax * 204} r="6" fill="#fff" stroke="#315bd4" strokeWidth="4"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0 || index===salesTrend.length-1 || index%Math.max(1,Math.ceil(salesTrend.length/6))===0) && <text x={28 + (salesTrend.length <= 1 ? 0 : index * 950 / (salesTrend.length - 1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
+          </svg>
+        </div>
         <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
       </section>
 
@@ -3139,36 +3152,25 @@ export default function AdminDashboardPage() {
             </select>
           </div>
 
-          <div className="salesCandleStage" role="img" aria-label="Animated monthly sales candles">
-            <div className="candleGrid" aria-hidden="true" />
-            <div className="salesCandles">
-              {salesTrend.map((point, index) => {
-                const tone = point.amount < 5000 ? "red" : point.amount < 10000 ? "gold" : "green";
-                const height = Math.max(12, (point.amount / Math.max(trendMax, 1)) * 82);
-                const wickHeight = Math.min(96, height + 10 + ((index * 7) % 13));
-
-                return (
-                  <div
-                    className={`salesCandle ${tone}`}
-                    key={point.key}
-                    style={{ animationDelay: `${index * 45}ms` }}
-                    title={`${point.label} • ${formatCurrency(point.amount)}`}
-                  >
-                    <strong>{point.amount > 0 ? formatCurrency(point.amount) : "₹0"}</strong>
-                    <div className="candlePlot">
-                      <i className="candleWick" style={{ height: `${wickHeight}%` }} />
-                      <i className="candleBody" style={{ height: `${height}%` }} />
-                    </div>
-                    <span>{point.label.split(" ")[0]}</span>
-                  </div>
-                );
-              })}
+          <div className="ncsSalesTrendPro">
+            <div className="ncsSalesTrendSummary">
+              <div><span>NET SALES IN SELECTED PERIOD</span><strong>{formatCurrency(salesTrend.reduce((sum, point) => sum + point.amount, 0))}</strong></div>
+              <div><span>DAILY AVERAGE</span><strong>{formatCurrency(salesTrend.length ? salesTrend.reduce((sum, point) => sum + point.amount, 0) / salesTrend.length : 0)}</strong></div>
+              <div><span>BEST SALES DAY</span><strong>{formatCurrency(Math.max(0, ...salesTrend.map(point => point.amount)))}</strong></div>
             </div>
-            <div className="candleLegend">
-              <span><i className="red" /> Below ₹5K</span>
-              <span><i className="gold" /> ₹5K–₹10K</span>
-              <span><i className="green" /> ₹10K+</span>
+            <div className="ncsSalesTrendChart">
+              <div className="ncsSalesTrendYAxis" aria-hidden="true">{[3,2,1,0].map(level => <span key={level}>{formatCurrency(trendMax * level / 3).replace(".00","")}</span>)}</div>
+              <svg viewBox="0 0 960 280" role="img" aria-label={`Net POS sales over the last ${salesRange} days`} preserveAspectRatio="none">
+                <defs><linearGradient id="ncsTrendArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#315bd4" stopOpacity=".28"/><stop offset="100%" stopColor="#315bd4" stopOpacity=".015"/></linearGradient><linearGradient id="ncsTrendStroke" x1="0" x2="1"><stop offset="0%" stopColor="#0a2e73"/><stop offset="100%" stopColor="#27a7a0"/></linearGradient></defs>
+                {[20,94,168,242].map(y=><line key={y} x1="12" x2="948" y1={y} y2={y} stroke="#dce5f2" strokeDasharray="5 7" />)}
+                {salesTrend.length>0 && <>
+                  <polygon points={`12,242 ${salesTrend.map((point,index)=>`${12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))},${242-Math.max(0,point.amount)/trendMax*210}`).join(" ")} 948,242`} fill="url(#ncsTrendArea)"/>
+                  <polyline points={salesTrend.map((point,index)=>`${12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))},${242-Math.max(0,point.amount)/trendMax*210}`).join(" ")} fill="none" stroke="url(#ncsTrendStroke)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+                  {salesTrend.map((point,index)=><g key={point.key}><circle cx={12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))} cy={242-Math.max(0,point.amount)/trendMax*210} r="6" fill="#fff" stroke="#0a2e73" strokeWidth="3"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0||index===salesTrend.length-1||index%Math.max(1,Math.ceil(salesTrend.length/6))===0)&&<text x={12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
+                </>}
+              </svg>
             </div>
+            <div className="ncsSalesTrendFooter"><span><i className="ncsTrendDot" /> Net sales by day</span><span>Peak: {salesTrend.reduce((best, point) => point.amount > best.amount ? point : best, {key:"",label:"—",amount:0}).label}</span><span>Zero-sales days remain visible</span></div>
           </div>
         </article>
 
@@ -10766,8 +10768,54 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
         }
 
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{margin-top:14px;padding:18px;border:1px solid #dce6f5;border-radius:17px;background:linear-gradient(180deg,#f7faff,#fff);min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:13px 15px;border:1px solid #e2eaf6;border-radius:12px;background:#fff;min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{display:block;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.8px}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary strong{display:block;margin-top:7px;color:#0a2e73;font-size:clamp(15px,1.6vw,22px);font-weight:900;overflow-wrap:anywhere}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:stretch;min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendYAxis{display:flex;flex-direction:column;justify-content:space-between;padding:0 8px 30px 0;color:#718096;font-size:10px;text-align:right}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{display:block;width:100%;height:clamp(190px,24vw,285px);overflow:visible}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:9px;color:#718096;font-size:10px;font-weight:700}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter>span:first-child{color:#0a2e73}
+        .dashboardPage.ncsAdvancedDashboard .ncsTrendDot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#315bd4}
+        @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{padding:11px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{gap:6px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:9px 7px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{font-size:8px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{grid-template-columns:64px minmax(0,1fr)}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{height:205px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{font-size:9px}}
+        /* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { position:relative!important; overflow:hidden!important; min-width:0!important; border:1px solid rgba(255,255,255,.8)!important; border-radius:14px!important; padding:16px!important; box-shadow:0 10px 24px rgba(25,45,90,.10)!important; isolation:isolate!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { position:relative!important; z-index:1!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span { color:rgba(255,255,255,.82)!important; font-size:9px!important; letter-spacing:1.1px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong { color:#fff!important; font-size:clamp(18px,1.55vw,25px)!important; line-height:1.2!important; overflow-wrap:anywhere!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { color:rgba(255,255,255,.82)!important; font-size:10px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:not(.profit):not(.money):not(.receivable):not(.payable):not(.orders):not(.attention) { background:linear-gradient(135deg,#174a9b,#3979d7)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit { background:linear-gradient(135deg,#087c62,#20b58b)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money { background:linear-gradient(135deg,#98621b,#d7a63d)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable { background:linear-gradient(135deg,#a33c70,#df6797)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable { background:linear-gradient(135deg,#9a4b25,#d77b43)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders { background:linear-gradient(135deg,#4b3b9c,#8069dc)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention { background:linear-gradient(135deg,#34465f,#60758f)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention.active { background:linear-gradient(135deg,#a52f35,#e15a55)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard { position:relative!important; overflow:hidden!important; border-width:1px!important; border-left-width:5px!important; box-shadow:0 8px 22px rgba(25,45,90,.07)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales { background:linear-gradient(120deg,#eef4ff,#fff)!important; border-left-color:#315bd4!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock { background:linear-gradient(120deg,#e9faf3,#fff)!important; border-left-color:#149b70!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers { background:linear-gradient(120deg,#fff0f6,#fff)!important; border-left-color:#d64c87!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance { background:linear-gradient(120deg,#fff7e8,#fff)!important; border-left-color:#d39a28!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit { background:linear-gradient(120deg,#e8f8fa,#fff)!important; border-left-color:#1594a0!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline { background:linear-gradient(120deg,#f2efff,#fff)!important; border-left-color:#7656ca!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales .ncsModuleIcon { background:#dce8ff!important;color:#174a9b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock .ncsModuleIcon { background:#d4f4e6!important;color:#087c62!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers .ncsModuleIcon { background:#ffe0ec!important;color:#a33c70!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance .ncsModuleIcon { background:#ffedc8!important;color:#98621b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit .ncsModuleIcon { background:#d9f1f4!important;color:#087e8b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline .ncsModuleIcon { background:#e6dfff!important;color:#6044b1!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { border-radius:16px!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after { width:6px!important; }
+        @media(max-width:760px){.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{min-height:88px!important;padding:12px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{font-size:17px!important}}
       `}
-</style>
+
+        </style>
     </div>
   );
 }
