@@ -1021,14 +1021,32 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     const clock = window.setInterval(() => setLiveNow(new Date()), 1000);
-    const sync = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+    let refreshTimer: number | undefined;
+    const requestRefresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
         void loadDashboard(false, true);
         void loadProfitSummary();
         void loadTodayOwnerProfit();
-      }
-    }, 60000);
-    return () => { window.clearInterval(clock); window.clearInterval(sync); };
+      }, 1200);
+    };
+    const channel = supabase
+      .channel("ncs-dashboard-live-sales")
+      .on("postgres_changes", { event: "*", schema: "public", table: "pos_sales" }, requestRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, requestRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, requestRefresh)
+      .subscribe();
+    const fallbackSync = window.setInterval(requestRefresh, 30000);
+    const onVisible = () => { if (document.visibilityState === "visible") requestRefresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(clock);
+      window.clearInterval(fallbackSync);
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      void supabase.removeChannel(channel);
+    };
   }, [loadDashboard, loadProfitSummary, loadTodayOwnerProfit]);
 
   const todayStart = startOfLocalDay();
