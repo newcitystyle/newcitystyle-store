@@ -2204,18 +2204,24 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <section className="ncsWelcomePanel">
-        <div className="ncsWelcomeCopy">
-          <span className="ncsEyebrow">OWNER’S OVERVIEW</span>
-          <h1>Your store, at a glance.</h1>
-          <p>Sales, stock, customer accounts and store performance — together in one clear view.</p>
-          <div className="ncsWelcomeFacts">
-            <span><b>Today’s sales</b><strong>{formatCurrency(business.todaySales)}</strong></span>
-            <span><b>Customer receivables</b><strong>{formatCurrency(business.totalReceivable)}</strong></span>
-            <span><b>Low-stock alerts</b><strong>{dashboardStats.lowStockProducts}</strong></span>
-          </div>
-        </div>
-        <div className="ncsWelcomeAccent" aria-hidden="true"><div className="ncsAccentRing" /><div className="ncsAccentCore">NCS</div><span>STYLE FOR EVERY FAMILY</span></div>
+      <section className="ncsWelcomePanel ncsAiCommandCenter">
+      <NcsAiBusinessAdvisor
+        snapshot={{
+          todaySales: business.todaySales,
+          monthSales: business.monthSales,
+          todayProfit: todayOwnerProfit.actualProfit,
+          margin: todayOwnerProfit.margin,
+          grossProfit30d,
+          profitMargin30d,
+          receivables: business.totalReceivable,
+          payables: business.totalPayable,
+          lowStockProducts: dashboardStats.lowStockProducts,
+          pendingOrders: dashboardStats.pendingOrders,
+          monthExpenses: business.monthExpenses,
+          monthPurchases: business.monthPurchases,
+          trackedBills: todayOwnerProfit.trackedBills,
+        }}
+      />
       </section>
 
       <section className="ncsModuleSection" aria-label="Store management modules">
@@ -2237,6 +2243,20 @@ export default function AdminDashboardPage() {
            remain intact; this layer only adds a spatial navigation surface
            and unifies motion/depth language.
            ============================================================ */
+        .ncsWelcomePanel.ncsAiCommandCenter {
+          display:block!important;
+          padding:0!important;
+          overflow:visible!important;
+          background:transparent!important;
+          border:0!important;
+          box-shadow:none!important;
+        }
+        .ncsWelcomePanel.ncsAiCommandCenter > section {
+          margin:0!important;
+          width:100%!important;
+          border-radius:24px!important;
+          box-shadow:0 18px 42px rgba(10,46,115,.14)!important;
+        }
         .dashboardPage.ncsAdvancedDashboard {
           --mx-ink:#1b1732;
           --mx-violet:#6d4dff;
@@ -2766,23 +2786,7 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      <NcsAiBusinessAdvisor
-        snapshot={{
-          todaySales: business.todaySales,
-          monthSales: business.monthSales,
-          todayProfit: todayOwnerProfit.actualProfit,
-          margin: todayOwnerProfit.margin,
-          grossProfit30d,
-          profitMargin30d,
-          receivables: business.totalReceivable,
-          payables: business.totalPayable,
-          lowStockProducts: dashboardStats.lowStockProducts,
-          pendingOrders: dashboardStats.pendingOrders,
-          monthExpenses: business.monthExpenses,
-          monthPurchases: business.monthPurchases,
-          trackedBills: todayOwnerProfit.trackedBills,
-        }}
-      />
+
 
       {errorMessage && (
         <div className="message errorMessage">
