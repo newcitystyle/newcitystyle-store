@@ -3152,36 +3152,25 @@ export default function AdminDashboardPage() {
             </select>
           </div>
 
-          <div className="salesCandleStage" role="img" aria-label="Animated monthly sales candles">
-            <div className="candleGrid" aria-hidden="true" />
-            <div className="salesCandles">
-              {salesTrend.map((point, index) => {
-                const tone = point.amount < 5000 ? "red" : point.amount < 10000 ? "gold" : "green";
-                const height = Math.max(12, (point.amount / Math.max(trendMax, 1)) * 82);
-                const wickHeight = Math.min(96, height + 10 + ((index * 7) % 13));
-
-                return (
-                  <div
-                    className={`salesCandle ${tone}`}
-                    key={point.key}
-                    style={{ animationDelay: `${index * 45}ms` }}
-                    title={`${point.label} • ${formatCurrency(point.amount)}`}
-                  >
-                    <strong>{point.amount > 0 ? formatCurrency(point.amount) : "₹0"}</strong>
-                    <div className="candlePlot">
-                      <i className="candleWick" style={{ height: `${wickHeight}%` }} />
-                      <i className="candleBody" style={{ height: `${height}%` }} />
-                    </div>
-                    <span>{point.label.split(" ")[0]}</span>
-                  </div>
-                );
-              })}
+          <div className="ncsSalesTrendPro">
+            <div className="ncsSalesTrendSummary">
+              <div><span>NET SALES IN SELECTED PERIOD</span><strong>{formatCurrency(salesTrend.reduce((sum, point) => sum + point.amount, 0))}</strong></div>
+              <div><span>DAILY AVERAGE</span><strong>{formatCurrency(salesTrend.length ? salesTrend.reduce((sum, point) => sum + point.amount, 0) / salesTrend.length : 0)}</strong></div>
+              <div><span>BEST SALES DAY</span><strong>{formatCurrency(Math.max(0, ...salesTrend.map(point => point.amount)))}</strong></div>
             </div>
-            <div className="candleLegend">
-              <span><i className="red" /> Below ₹5K</span>
-              <span><i className="gold" /> ₹5K–₹10K</span>
-              <span><i className="green" /> ₹10K+</span>
+            <div className="ncsSalesTrendChart">
+              <div className="ncsSalesTrendYAxis" aria-hidden="true">{[3,2,1,0].map(level => <span key={level}>{formatCurrency(trendMax * level / 3).replace(".00","")}</span>)}</div>
+              <svg viewBox="0 0 960 280" role="img" aria-label={`Net POS sales over the last ${salesRange} days`} preserveAspectRatio="none">
+                <defs><linearGradient id="ncsTrendArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#315bd4" stopOpacity=".28"/><stop offset="100%" stopColor="#315bd4" stopOpacity=".015"/></linearGradient><linearGradient id="ncsTrendStroke" x1="0" x2="1"><stop offset="0%" stopColor="#0a2e73"/><stop offset="100%" stopColor="#27a7a0"/></linearGradient></defs>
+                {[20,94,168,242].map(y=><line key={y} x1="12" x2="948" y1={y} y2={y} stroke="#dce5f2" strokeDasharray="5 7" />)}
+                {salesTrend.length>0 && <>
+                  <polygon points={`12,242 ${salesTrend.map((point,index)=>`${12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))},${242-Math.max(0,point.amount)/trendMax*210}`).join(" ")} 948,242`} fill="url(#ncsTrendArea)"/>
+                  <polyline points={salesTrend.map((point,index)=>`${12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))},${242-Math.max(0,point.amount)/trendMax*210}`).join(" ")} fill="none" stroke="url(#ncsTrendStroke)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+                  {salesTrend.map((point,index)=><g key={point.key}><circle cx={12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))} cy={242-Math.max(0,point.amount)/trendMax*210} r="6" fill="#fff" stroke="#0a2e73" strokeWidth="3"><title>{point.label}: {formatCurrency(point.amount)}</title></circle>{(index===0||index===salesTrend.length-1||index%Math.max(1,Math.ceil(salesTrend.length/6))===0)&&<text x={12+(salesTrend.length===1?468:index*936/(salesTrend.length-1))} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{point.label}</text>}</g>)}
+                </>}
+              </svg>
             </div>
+            <div className="ncsSalesTrendFooter"><span><i className="ncsTrendDot" /> Net sales by day</span><span>Peak: {salesTrend.reduce((best, point) => point.amount > best.amount ? point : best, {key:"",label:"—",amount:0}).label}</span><span>Zero-sales days remain visible</span></div>
           </div>
         </article>
 
@@ -10779,7 +10768,19 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
         }
 
-/* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{margin-top:14px;padding:18px;border:1px solid #dce6f5;border-radius:17px;background:linear-gradient(180deg,#f7faff,#fff);min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:13px 15px;border:1px solid #e2eaf6;border-radius:12px;background:#fff;min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{display:block;color:#64748b;font-size:9px;font-weight:900;letter-spacing:.8px}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary strong{display:block;margin-top:7px;color:#0a2e73;font-size:clamp(15px,1.6vw,22px);font-weight:900;overflow-wrap:anywhere}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:stretch;min-width:0}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendYAxis{display:flex;flex-direction:column;justify-content:space-between;padding:0 8px 30px 0;color:#718096;font-size:10px;text-align:right}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{display:block;width:100%;height:clamp(190px,24vw,285px);overflow:visible}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:9px;color:#718096;font-size:10px;font-weight:700}
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter>span:first-child{color:#0a2e73}
+        .dashboardPage.ncsAdvancedDashboard .ncsTrendDot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#315bd4}
+        @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{padding:11px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{gap:6px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:9px 7px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{font-size:8px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{grid-template-columns:64px minmax(0,1fr)}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{height:205px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{font-size:9px}}
+        /* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { position:relative!important; overflow:hidden!important; min-width:0!important; border:1px solid rgba(255,255,255,.8)!important; border-radius:14px!important; padding:16px!important; box-shadow:0 10px 24px rgba(25,45,90,.10)!important; isolation:isolate!important; }
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span,
