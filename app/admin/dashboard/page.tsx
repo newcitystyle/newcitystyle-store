@@ -2061,6 +2061,28 @@ export default function AdminDashboardPage() {
     };
   }, [products, profitVariantRows]);
 
+  // Slow-moving stock watch: uses existing 30-day variant intelligence only.
+  const slowMovingStock = useMemo(() => {
+    const names = new Map(products.map((product) => [Number(product.id), getProductName(product)]));
+    const grouped = new Map<number, { productId: number; name: string; stock: number; sold: number; investment: number }>();
+    profitVariantRows.forEach((row) => {
+      const productId = Number(row.product_id);
+      if (!Number.isFinite(productId)) return;
+      const stock = Math.max(0, toNumber(row.current_stock));
+      const sold = Math.max(0, toNumber(row.sold_30d));
+      const cost = Math.max(0, toNumber(row.weighted_purchase_cost));
+      const current = grouped.get(productId) || { productId, name: names.get(productId) || "Product", stock: 0, sold: 0, investment: 0 };
+      current.stock += stock;
+      current.sold += sold;
+      current.investment += stock * cost;
+      grouped.set(productId, current);
+    });
+    return Array.from(grouped.values())
+      .filter((row) => row.stock > 0 && row.sold <= 2)
+      .sort((a, b) => b.investment - a.investment || b.stock - a.stock)
+      .slice(0, 6);
+  }, [products, profitVariantRows]);
+
   // Smart Stock Prediction: derived only from the already-loaded 30-day variant intelligence.
   // Estimates are advisory and never write to inventory.
   const smartStockPredictions = useMemo(() => {
@@ -3370,6 +3392,26 @@ export default function AdminDashboardPage() {
           </div>)}
         </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No product-level sales rows are available in the currently loaded intelligence data.</p>}
         <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Ranking uses tracked 30-day variant intelligence grouped by product. Revenue and gross profit include only rows with available purchase-cost tracking; use this as a guide, not a complete audited product ledger.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#fffdf7,#fff)", border: "1px solid #eadfbf" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#9a6a12", fontWeight: 900, letterSpacing: 1 }}>SLOW-MOVING STOCK WATCH</span>
+            <h2 style={{ marginTop: 5 }}>Stock That Needs Attention</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Products with available stock but 0–2 tracked units sold in the last 30 days.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#fff3d6", color: "#8a5b0b", fontSize: 9, fontWeight: 900 }}>ADVISORY ONLY</span>
+        </div>
+        {slowMovingStock.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 9 }}>
+          {slowMovingStock.map((item) => <div key={item.productId} style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #eee3c8" }}>
+            <strong style={{ display: "block", color: "#102d60", fontSize: 12 }}>{item.name}</strong>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 10 }}><span style={{ color: "#64748b", fontSize: 10 }}>Available stock</span><strong style={{ color: "#a16207", fontSize: 12 }}>{item.stock.toLocaleString("en-IN")}</strong></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 5 }}><span style={{ color: "#64748b", fontSize: 10 }}>Sold in 30 days</span><strong style={{ color: "#102d60", fontSize: 12 }}>{item.sold.toLocaleString("en-IN")}</strong></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 5 }}><span style={{ color: "#64748b", fontSize: 10 }}>Tracked stock investment</span><strong style={{ color: "#087c62", fontSize: 12 }}>{formatCurrency(item.investment)}</strong></div>
+          </div>)}
+        </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No slow-moving products found in the currently tracked 30-day data.</p>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Review sizes, display placement and product photos before planning a promotion. This is a signal from tracked sales rows, not proof that stock is unsellable; no automatic discount or stock change is made.</p>
       </section>
 
       <section className="googleBusinessPanel">
