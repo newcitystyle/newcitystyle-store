@@ -56,22 +56,22 @@ function money(value: number) {
 
 function smartFallback(question: string, s: Snapshot) {
   const lines = [
-    `Recorded metrics: today sales ${money(s.todaySales)}, month sales ${money(s.monthSales)}, and recorded gross profit for the last 30 days ${money(s.grossProfit30d)}.`,
+    `నమోదైన వివరాలు: ఈరోజు అమ్మకాలు ${money(s.todaySales)}, ఈ నెల అమ్మకాలు ${money(s.monthSales)}, గత 30 రోజుల నమోదైన స్థూల లాభం ${money(s.grossProfit30d)}.`,
   ];
   if (s.todayProfit < 0 || s.grossProfit30d < 0) {
-    lines.push("Recorded profit is negative. Review purchase costs, selling prices, and discounts, and identify opportunities to reduce expenses.");
+    lines.push("నమోదైన లాభం నెగటివ్‌లో ఉంది. కొనుగోలు ధరలు, అమ్మకపు ధరలు, డిస్కౌంట్లను పరిశీలించి ఖర్చులు తగ్గించే మార్గాలను చూడండి.");
   } else if (s.profitMargin30d > 0 && s.profitMargin30d < 15) {
-    lines.push(`The recorded profit margin for the last 30 days is only ${s.profitMargin30d.toFixed(1)}%. Review prices and discounts on low-margin products.`);
+    lines.push(`గత 30 రోజుల నమోదైన లాభ మార్జిన్ ${s.profitMargin30d.toFixed(1)}% మాత్రమే. తక్కువ మార్జిన్ ఉన్న ఉత్పత్తుల ధరలు, డిస్కౌంట్లను పరిశీలించండి.`);
   } else if (s.grossProfit30d > 0) {
-    lines.push(`The recorded profit margin for the last 30 days is ${s.profitMargin30d.toFixed(1)}%. Prioritize products with stronger margins.`);
+    lines.push(`గత 30 రోజుల నమోదైన లాభ మార్జిన్ ${s.profitMargin30d.toFixed(1)}%. మెరుగైన మార్జిన్ ఉన్న ఉత్పత్తులకు ప్రాధాన్యం ఇవ్వండి.`);
   }
-  if (s.lowStockProducts > 0) lines.push(`Products flagged as low stock: ${s.lowStockProducts}. Review sales velocity and remaining stock before making replenishment decisions.`);
-  if (s.receivables > 0) lines.push(`Customer dues total ${money(s.receivables)}. Plan polite reminders for overdue balances.`);
-  if (s.payables > 0) lines.push(`Supplier payables total ${money(s.payables)}. Plan payments based on due dates and cash flow.`);
-  if (s.pendingOrders > 0) lines.push(`Pending online orders: ${s.pendingOrders}. Review their status to avoid delays.`);
-  if (s.monthExpenses > s.monthSales && s.monthSales > 0) lines.push("This month’s expenses appear higher than sales. Review expenses by category.");
-  if (lines.length === 1) lines.push("Compare daily sales, margins, and inventory movement every week. Avoid major decisions based on a single day of data.");
-  lines.push("These are suggestions based on recorded metrics only. Do not treat estimates or unknown details as confirmed facts.");
+  if (s.lowStockProducts > 0) lines.push(`తక్కువ స్టాక్‌గా గుర్తించిన ఉత్పత్తులు ${s.lowStockProducts}. మళ్లీ కొనుగోలు నిర్ణయం తీసుకునే ముందు అమ్మకాల వేగం, మిగిలిన స్టాక్‌ను పరిశీలించండి.`);
+  if (s.receivables > 0) lines.push(`కస్టమర్ బకాయిలు ${money(s.receivables)}. గడువు దాటిన బకాయిలకు మర్యాదపూర్వక రిమైండర్లు పంపే ప్రణాళిక చేయండి.`);
+  if (s.payables > 0) lines.push(`సప్లయర్ చెల్లించాల్సిన మొత్తం ${money(s.payables)}. గడువు తేదీలు, నగదు ప్రవాహాన్ని బట్టి చెల్లింపులు ప్రణాళిక చేయండి.`);
+  if (s.pendingOrders > 0) lines.push(`పెండింగ్ ఆన్‌లైన్ ఆర్డర్లు ${s.pendingOrders}. ఆలస్యం కాకుండా వాటి స్థితిని పరిశీలించండి.`);
+  if (s.monthExpenses > s.monthSales && s.monthSales > 0) lines.push("ఈ నెల ఖర్చులు అమ్మకాల కంటే ఎక్కువగా కనిపిస్తున్నాయి. ఖర్చులను విభాగాల వారీగా సమీక్షించండి.");
+  if (lines.length === 1) lines.push("రోజువారీ అమ్మకాలు, మార్జిన్లు, స్టాక్ కదలికలను ప్రతి వారం పోల్చండి. ఒక్క రోజు వివరాల ఆధారంగా పెద్ద నిర్ణయాలు తీసుకోకండి.");
+  lines.push("ఇవి నమోదైన వివరాల ఆధారంగా ఇచ్చిన సూచనలు మాత్రమే. అంచనాలను నిర్ధారిత వాస్తవాలుగా భావించవద్దు.");
   return lines.join("\n\n");
 }
 
@@ -107,8 +107,8 @@ export async function POST(request: NextRequest) {
           headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             messages: [
-              { role: "system", content: "You are the private business advisor for NEW CITY STYLE, an Indian clothing retailer. Reply in clear, natural English. Analyse only the supplied business metrics. Give concise, practical, prioritized suggestions. Never invent facts, claim certainty from incomplete data, or recommend changing bills, stock, payments, dues or accounting records. Do not make financial transactions. Explicitly distinguish registered gross profit from operating profit. Avoid investment advice." },
-              { role: "user", content: `QUESTION: ${question}\nREGISTERED BUSINESS SNAPSHOT: ${JSON.stringify(snapshot)}\nReturn a helpful answer in English.` },
+              { role: "system", content: "You are the private business advisor for NEW CITY STYLE, an Indian clothing retailer. Reply only in natural Telugu script. Do not use English sentences. Keep product names, standard abbreviations, and currency figures unchanged when necessary. Analyse only the supplied business metrics. Give concise, practical, prioritized suggestions. Never invent facts, claim certainty from incomplete data, or recommend changing bills, stock, payments, dues or accounting records. Do not make financial transactions. Explicitly distinguish registered gross profit from operating profit. Avoid investment advice." },
+              { role: "user", content: `QUESTION: ${question}\nREGISTERED BUSINESS SNAPSHOT: ${JSON.stringify(snapshot)}\nReturn the complete answer in Telugu script.` },
             ],
             max_tokens: 500,
             temperature: 0.2,
