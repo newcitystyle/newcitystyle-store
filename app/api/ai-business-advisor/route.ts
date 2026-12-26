@@ -26,6 +26,11 @@ function safeNumber(value: unknown) {
   return Number.isFinite(parsed) ? Math.max(0, Math.min(parsed, 1_000_000_000_000)) : 0;
 }
 
+function safeSignedNumber(value: unknown) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(-1_000_000_000_000, Math.min(parsed, 1_000_000_000_000)) : 0;
+}
+
 function normalizeSnapshot(value: unknown): Snapshot {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   return {
@@ -72,7 +77,7 @@ function smartFallback(question: string, s: Snapshot) {
 
 export async function POST(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "").trim();
     if (!token) return NextResponse.json({ success: false, error: "Admin sign-in required." }, { status: 401 });
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
