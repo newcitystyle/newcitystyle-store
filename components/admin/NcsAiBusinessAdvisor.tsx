@@ -20,10 +20,10 @@ type Snapshot = {
 };
 
 const suggestions = [
-  "ఈరోజు వ్యాపార పరిస్థితి ఎలా ఉంది?",
-  "అమ్మకాలు పెంచడానికి మూడు సూచనలు ఇవ్వు",
-  "స్టాక్ విషయంలో ఏం చేయాలి?",
-  "బకాయిలను ఎలా తగ్గించాలి?",
+  "How is the business performing today?",
+  "Give me three ways to increase sales",
+  "What should I do about inventory?",
+  "How can I reduce outstanding dues?",
 ];
 
 export default function NcsAiBusinessAdvisor({ snapshot }: { snapshot: Snapshot }) {
@@ -68,7 +68,7 @@ export default function NcsAiBusinessAdvisor({ snapshot }: { snapshot: Snapshot 
         <div>
           <span style={{ color: "#f1d98b", fontSize: 10, fontWeight: 900, letterSpacing: 1.7 }}>NCS INTELLIGENCE • OWNER EDITION</span>
           <h2 style={{ margin: "7px 0 4px", fontSize: "clamp(20px,2vw,27px)", fontWeight: 900 }}>AI Business Advisor</h2>
-          <p style={{ margin: 0, maxWidth: 680, color: "#d5e4ff", fontSize: 12, lineHeight: 1.6 }}>మీ వ్యాపార గణాంకాలను విశ్లేషించి అమ్మకాలు, లాభం, స్టాక్ మరియు బకాయిలపై ఆచరణాత్మక సూచనలు.</p>
+          <p style={{ margin: 0, maxWidth: 680, color: "#d5e4ff", fontSize: 12, lineHeight: 1.6 }}>Analyze your business metrics and get practical insights on sales, profit, inventory, and outstanding dues.</p>
         </div>
         <span style={{ border: "1px solid rgba(255,255,255,.24)", borderRadius: 99, padding: "7px 11px", color: "#d8fbe8", fontSize: 10, fontWeight: 800 }}>READ-ONLY • NO BILL CHANGES</span>
       </div>
@@ -93,12 +93,12 @@ export default function NcsAiBusinessAdvisor({ snapshot }: { snapshot: Snapshot 
         ))}
       </div>
       <form onSubmit={(event) => { event.preventDefault(); void askAdvisor(); }} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="మీ వ్యాపారం గురించి అడగండి..." style={{ flex: "1 1 280px", minWidth: 0, border: "1px solid rgba(255,255,255,.3)", borderRadius: 12, padding: "12px 14px", background: "#fff", color: "#172b4d", fontSize: 13 }} />
+        <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask anything about your business..." style={{ flex: "1 1 280px", minWidth: 0, border: "1px solid rgba(255,255,255,.3)", borderRadius: 12, padding: "12px 14px", background: "#fff", color: "#172b4d", fontSize: 13 }} />
         <button type="submit" disabled={mode === "loading" || !question.trim()} style={{ border: 0, borderRadius: 12, padding: "12px 20px", background: "linear-gradient(135deg,#d4af37,#f1d98b)", color: "#172b4d", fontWeight: 900, cursor: "pointer" }}>{mode === "loading" ? "Analyzing..." : "Ask AI →"}</button>
       </form>
       {answer && <div style={{ marginTop: 14, padding: 16, borderRadius: 14, background: "rgba(255,255,255,.11)", border: "1px solid rgba(255,255,255,.16)", whiteSpace: "pre-wrap", color: "#fff", fontSize: 13, lineHeight: 1.75 }}><strong style={{ display: "block", marginBottom: 7, color: "#f1d98b" }}>BUSINESS INSIGHT {mode === "ai" ? "• AI" : "• SMART ANALYSIS"}</strong>{answer}</div>}
       {error && <p role="alert" style={{ margin: "12px 0 0", color: "#ffe0e0", fontSize: 12 }}>{error}</p>}
-      <p style={{ margin: "12px 0 0", color: "#b8cbea", fontSize: 9 }}>సూచనలు మాత్రమే. బిల్లులు, స్టాక్, చెల్లింపులు లేదా బకాయిలను AI మార్చదు. అంచనాలు అందుబాటులో ఉన్న నమోదైన డేటాపైనే ఆధారపడతాయి.</p>
+      <p style={{ margin: "12px 0 0", color: "#b8cbea", fontSize: 9 }}>Suggestions only. AI never changes bills, inventory, payments, or dues. Insights are based only on the available recorded data.</p>
     </section>
   );
 }
