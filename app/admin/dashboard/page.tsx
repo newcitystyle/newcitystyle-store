@@ -5697,28 +5697,30 @@ export default function AdminDashboardPage() {
             0 8px 20px rgba(10, 46, 115, 0.055);
         }
 
+        .executivePulseMetric::before,
         .executivePulseMetric::after {
-          content: "";
-          position: absolute;
-          right: -26px;
-          bottom: -36px;
-          width: 90px;
-          height: 90px;
-          border-radius: 50%;
-          background: rgba(10, 46, 115, 0.045);
+          content: none !important;
+          display: none !important;
+          animation: none !important;
         }
 
-        .executivePulseMetric.profit::after {
-          background: rgba(18, 183, 106, 0.10);
+        .executivePulseMetric {
+          min-height: 112px;
+          padding: 17px 18px;
+          border-radius: 16px;
+          border: 1px solid rgba(212,175,55,.30);
+          background: linear-gradient(145deg,#12366f 0%,#1b5885 100%);
+          box-shadow: 0 10px 25px rgba(10,35,82,.12);
+          transition: transform .2s ease, box-shadow .2s ease;
         }
-
-        .executivePulseMetric.money::after {
-          background: rgba(212, 175, 55, 0.13);
+        .executivePulseMetric:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 16px 32px rgba(10,35,82,.17);
         }
-
-        .executivePulseMetric.attention::after {
-          background: rgba(247, 144, 9, 0.10);
-        }
+        .executivePulseMetric span { color:#f6d778; font-size:9px; letter-spacing:.8px; }
+        .executivePulseMetric strong { color:#fff; font-size:clamp(20px,1.7vw,25px); }
+        .executivePulseMetric small { color:rgba(255,255,255,.78); font-size:9px; line-height:1.4; }
+        .executivePulseMetric.profit strong { color:#a8f2d0; }
 
         .executivePulseMetric.attention.active {
           border-color: rgba(240, 68, 56, 0.22);
