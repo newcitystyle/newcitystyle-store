@@ -10779,9 +10779,7 @@ function EmptyState({
           .dashboardPage.ncsAdvancedDashboard * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
         }
 
-      `}
-
-        /* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
+/* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { position:relative!important; overflow:hidden!important; min-width:0!important; border:1px solid rgba(255,255,255,.8)!important; border-radius:14px!important; padding:16px!important; box-shadow:0 10px 24px rgba(25,45,90,.10)!important; isolation:isolate!important; }
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span,
@@ -10814,7 +10812,9 @@ function EmptyState({
         .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { border-radius:16px!important; }
         .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after { width:6px!important; }
         @media(max-width:760px){.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{min-height:88px!important;padding:12px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{font-size:17px!important}}
-</style>
+      `}
+
+        </style>
     </div>
   );
 }
