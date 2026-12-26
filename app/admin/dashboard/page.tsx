@@ -7861,14 +7861,6 @@ function BusinessKpi({
 }: BusinessKpiProps) {
   return (
     <article className={`businessKpi ${tone}`}>
-      <div className="businessKpiMotion" aria-hidden="true">
-        <span>₹</span>
-        <span>₹</span>
-        <span>₹</span>
-      </div>
-
-      <div className="businessKpiPulse" aria-hidden="true" />
-
       <div className="businessKpiIcon">{icon}</div>
       <div>
         <span>{label}</span>
@@ -7894,6 +7886,18 @@ function BusinessKpi({
           animation: cardEnter 0.55s ease both;
         }
 
+        .businessKpi {
+          min-height: 132px;
+          border-radius: 18px;
+          background: linear-gradient(145deg,#12366f 0%,#1a5684 100%);
+          border: 1px solid rgba(212,175,55,.34);
+          box-shadow: 0 10px 25px rgba(10,35,82,.12);
+          transition: transform .2s ease, box-shadow .2s ease;
+        }
+        .businessKpi:hover { transform: translateY(-3px); box-shadow: 0 16px 32px rgba(10,35,82,.17); }
+        .businessKpiIcon { background: rgba(255,255,255,.12); border-color: rgba(212,175,55,.5); }
+        .businessKpi small { font-size: 10px; line-height: 1.45; color: rgba(255,255,255,.78); }
+        .businessKpi strong { font-size: clamp(20px,1.8vw,25px); letter-spacing: -.4px; }
         .businessKpi.blue {
           background:
             radial-gradient(circle at 88% 5%, rgba(255,255,255,.22), transparent 28%),
@@ -7918,66 +7922,15 @@ function BusinessKpi({
             linear-gradient(135deg, #E950A5 0%, #FF6B6B 52%, #F29B30 100%);
         }
 
-        .businessKpiMotion {
-          position: absolute;
-          z-index: 0;
-          inset: 0;
-          overflow: hidden;
-          pointer-events: none;
-        }
-
-        .businessKpiMotion span {
-          position: absolute;
-          bottom: -28px;
-          color: rgba(212, 175, 55, 0.13);
-          font-size: 30px;
-          font-weight: 950;
-          animation: kpiMoneyRise 7s linear infinite;
-        }
-
-        .businessKpiMotion span:nth-child(1) {
-          left: 9%;
-          animation-delay: -1.2s;
-        }
-
-        .businessKpiMotion span:nth-child(2) {
-          left: 58%;
-          animation-delay: -3.8s;
-          font-size: 22px;
-        }
-
-        .businessKpiMotion span:nth-child(3) {
-          left: 84%;
-          animation-delay: -5.6s;
-          font-size: 38px;
-        }
-
-        .businessKpiPulse {
-          position: absolute;
-          right: 22px;
-          bottom: 18px;
-          width: 44px;
-          height: 44px;
-          border: 2px solid rgba(212, 175, 55, 0.35);
-          border-radius: 50%;
-          animation: kpiPulseRing 2.8s ease-out infinite;
-        }
+        .businessKpiMotion,
+        .businessKpiPulse { display: none !important; }
 
         .businessKpi > div:not(.businessKpiMotion):not(.businessKpiPulse) {
           position: relative;
           z-index: 2;
         }
 
-        .businessKpi::after {
-          content: "";
-          position: absolute;
-          width: 130px;
-          height: 130px;
-          top: -80px;
-          right: -35px;
-          border-radius: 50%;
-          background: rgba(212, 175, 55, 0.2);
-        }
+        .businessKpi::after { content: none !important; display: none !important; }
 
         .businessKpiIcon {
           width: 46px;
