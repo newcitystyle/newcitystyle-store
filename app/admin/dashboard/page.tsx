@@ -3261,62 +3261,7 @@ export default function AdminDashboardPage() {
         <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
       </section>
 
-      <section className="analyticsGrid">
-        <article className="panel salesTrendPanel">
-          <div className="sectionHeader">
-            <div>
-              <span>POS PERFORMANCE</span>
-              <h2>Sales Trend</h2>
-            </div>
-
-            <span className="ncsThreeMonthBadge">90-DAY COMPARISON</span>
-          </div>
-
-          <div className="ncsSalesTrendPro ncsThreeMonthSalesPro">
-            <div className="ncsSalesTrendSummary">
-              {threeMonthSeries.map((month) => (
-                <div key={month.key} style={{ borderTop: `3px solid ${month.color}` }}>
-                  <span>{month.name.toUpperCase()} • {month.shortLabel.toUpperCase()}</span>
-                  <strong>{formatCurrency(month.total)}</strong>
-                </div>
-              ))}
-            </div>
-            <div className="ncsThreeMonthChartHeading">
-              <div><strong>Daily sales rhythm</strong><span>Same day-of-month alignment • net POS sales</span></div>
-              <span className="ncsThreeMonthLive"><i /> ACTUAL BILLING DATA</span>
-            </div>
-            <div className="ncsThreeMonthChart">
-              <div className="ncsThreeMonthYAxis" aria-hidden="true">
-                {[3, 2, 1, 0].map((level) => <span key={level}>{formatCurrency(threeMonthMax * level / 3).replace(".00", "")}</span>)}
-              </div>
-              <svg viewBox="0 0 960 270" role="img" aria-label="Three smooth daily net sales lines comparing this month, last month and two months ago" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="ncsThreeMonthBlueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2563EB" stopOpacity=".16" /><stop offset="100%" stopColor="#2563EB" stopOpacity="0" /></linearGradient>
-                  <filter id="ncsThreeMonthGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" /></filter>
-                </defs>
-                {[42, 105, 168, 232].map((y) => <line key={y} x1="34" x2="934" y1={y} y2={y} stroke="#dbe5f2" strokeDasharray="3 8" />)}
-                {[1, 5, 10, 15, 20, 25, 31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="258" textAnchor="middle" fill="#7b8ba4" fontSize="11">{day}</text>)}
-                {threeMonthSeries[0].points.length > 1 && <path d={`${threeMonthPath(threeMonthSeries[0].points)} L 934 232 L 34 232 Z`} fill="url(#ncsThreeMonthBlueFill)" />}
-                {threeMonthSeries.map((month) => (
-                  <g key={month.key}>
-                    <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".2" filter="url(#ncsThreeMonthGlow)" />
-                    <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-                    {month.points.filter((point) => [1, 7, 14, 21, 28].includes(point.day)).map((point) => (
-                      <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - (Math.max(0, point.amount) / threeMonthMax) * 190} r="4.2" fill="#fff" stroke={month.color} strokeWidth="2.5">
-                        <title>{month.label}, day {point.day}: {formatCurrency(point.amount)}</title>
-                      </circle>
-                    ))}
-                  </g>
-                ))}
-              </svg>
-            </div>
-            <div className="ncsThreeMonthLegend">
-              {threeMonthSeries.map((month) => <span key={month.key}><i style={{ background: month.color, boxShadow: `0 0 10px ${month.glow}` }} />{month.name} <b>{formatCurrency(month.total)}</b></span>)}
-            </div>
-            <p className="ncsThreeMonthNote">Each line uses actual completed POS sales, less completed refunds, plus exchange collection/refund differences. The current month shows month-to-date; previous months show their full month. No estimates are added.</p>
-          </div>
-        </article>
-
+      <section className="analyticsGrid ncsAlertsOnly">
         <article className="panel alertPanel">
           <div className="sectionHeader">
             <div>
@@ -11081,7 +11026,24 @@ function EmptyState({
       `}
 
         
-        </style>
+        
+        /* Keep the main three-month chart only once; make the alert cards clean and compact. */
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly { grid-template-columns:minmax(0,1fr)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertPanel { min-height:0!important; padding:22px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:12px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertRow { min-width:0!important; border-radius:15px!important; }
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiPulse,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiMotion,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi::before,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi::after,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiPulse::before,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiPulse::after { display:none!important; content:none!important; animation:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi { overflow:hidden!important; border-radius:17px!important; box-shadow:0 9px 24px rgba(25,45,90,.08)!important; }
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi strong { position:relative!important; z-index:2!important; }
+        @media(max-width:1050px){.dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+        @media(max-width:620px){.dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList{grid-template-columns:1fr!important}}
+
+</style>
     </div>
   );
 }
