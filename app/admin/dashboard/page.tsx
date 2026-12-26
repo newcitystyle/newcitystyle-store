@@ -1724,6 +1724,40 @@ export default function AdminDashboardPage() {
     ...salesTrend.map((point) => point.amount),
   );
 
+  // Like-for-like comparisons: same clock time today/yesterday and same elapsed month period.
+  const comparisonNow = new Date();
+  const comparisonYesterdayEnd = new Date(comparisonNow.getTime() - 24 * 60 * 60 * 1000);
+  const comparisonYesterdayStart = startOfLocalDay(comparisonYesterdayEnd);
+  const comparisonPreviousMonthStart = new Date(comparisonNow.getFullYear(), comparisonNow.getMonth() - 1, 1, 0, 0, 0, 0);
+  const comparisonPreviousMonthEnd = new Date(comparisonPreviousMonthStart);
+  comparisonPreviousMonthEnd.setDate(Math.min(comparisonNow.getDate(), new Date(comparisonPreviousMonthStart.getFullYear(), comparisonPreviousMonthStart.getMonth() + 1, 0).getDate()));
+  comparisonPreviousMonthEnd.setHours(comparisonNow.getHours(), comparisonNow.getMinutes(), comparisonNow.getSeconds(), comparisonNow.getMilliseconds());
+
+  const getNetSalesForPeriod = (from: Date, until: Date) => {
+    const inPeriod = (value?: string | null) => {
+      if (!value) return false;
+      const date = new Date(value);
+      return !Number.isNaN(date.getTime()) && date >= from && date < until;
+    };
+    const sales = successfulPosSales.filter((sale) => inPeriod(sale.created_at)).reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+    const refunds = posRefunds.filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed").filter((row) => inPeriod(row.refunded_at || row.created_at)).reduce((sum, row) => sum + Math.max(0, toNumber(row.amount)), 0);
+    const exchanges = exchangeSettlements.filter((row) => (row.settlement_status || "completed").trim().toLowerCase() !== "cancelled").filter((row) => inPeriod(row.created_at)).reduce((sum, row) => {
+      const amount = Math.max(0, toNumber(row.difference_amount));
+      const direction = (row.settlement_direction || "").trim().toLowerCase();
+      return direction === "collect" ? sum + amount : direction === "refund" ? sum - amount : sum;
+    }, 0);
+    return sales - refunds + exchanges;
+  };
+
+  const todayComparisonSales = getNetSalesForPeriod(todayStart, comparisonNow);
+  const yesterdayComparisonSales = getNetSalesForPeriod(comparisonYesterdayStart, comparisonYesterdayEnd);
+  const monthComparisonSales = getNetSalesForPeriod(monthStart, comparisonNow);
+  const previousMonthComparisonSales = getNetSalesForPeriod(comparisonPreviousMonthStart, comparisonPreviousMonthEnd);
+  const percentChange = (current: number, previous: number) => previous > 0 ? ((current - previous) / previous) * 100 : null;
+  const todaySalesChange = percentChange(todayComparisonSales, yesterdayComparisonSales);
+  const monthSalesChange = percentChange(monthComparisonSales, previousMonthComparisonSales);
+  const comparisonMax = Math.max(1, todayComparisonSales, yesterdayComparisonSales, monthComparisonSales, previousMonthComparisonSales);
+
   const recentOrders = orders.slice(0, 5);
 
   const stockByProduct = useMemo(() => {
@@ -3051,6 +3085,36 @@ export default function AdminDashboardPage() {
             text="See the owner priority queue"
           />
         </div>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
+        <div className="sectionHeader" style={{ marginBottom: 18 }}>
+          <div><span style={{ color: "#6D4DFF", fontWeight: 800, letterSpacing: 1.2 }}>OWNER BUSINESS INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Business Growth & Comparisons</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>POS net sales • same-time comparisons • India local time</p></div>
+          <span style={{ fontSize: 12, color: "#64748b" }}>Updated {comparisonNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
+          {[
+            { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
+            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthComparisonSales, change: monthSalesChange, previousLabel: "Previous month same period" },
+          ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {formatCurrency(item.previous)}</div>
+            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
+          </div>)}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
+          {[
+            { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
+            { title: "Previous Month vs This Month", left: "Previous month", right: "This month", a: previousMonthComparisonSales, b: monthComparisonSales },
+          ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
+            <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
+              {[{ label: chart.left, value: chart.a, color: "#9aa8c7" }, { label: chart.right, value: chart.b, color: "#6D4DFF" }].map((bar) => <div key={bar.label} style={{ display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", height: "100%", gap: 5 }}>
+                <b style={{ fontSize: 11, color: "#334155" }}>{formatCurrency(bar.value)}</b><div title={bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
+              </div>)}
+            </div>
+          </div>)}
+        </div>
+        <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
       </section>
 
       <section className="analyticsGrid">
