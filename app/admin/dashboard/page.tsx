@@ -1850,6 +1850,11 @@ export default function AdminDashboardPage() {
     { ...threeMonthSales[1], color: "#D4AF37", glow: "rgba(212,175,55,.28)", name: "Last month" },
     { ...threeMonthSales[2], color: "#10B981", glow: "rgba(16,185,129,.25)", name: "2 months ago" },
   ];
+  const threeMonthHighlights = threeMonthSeries.map((month) => {
+    const eligible = month.key === threeMonthSales[0].key ? month.points.slice(0, todayStart.getDate()) : month.points;
+    const best = eligible.reduce((top, point) => point.amount > top.amount ? point : top, { day: 0, amount: 0 });
+    return { key: month.key, name: month.name, color: month.color, day: best.day, amount: best.amount };
+  });
   const threeMonthPath = (points: { day: number; amount: number }[]) => {
     const coords = points.map((point) => ({
       x: 34 + ((point.day - 1) / 30) * 900,
@@ -2456,21 +2461,30 @@ export default function AdminDashboardPage() {
       />
       </section>
 
-      <section aria-label="Three month sales trend" style={{ margin: "0 0 18px", padding: "13px 16px 10px", border: "1px solid #dce5f2", borderRadius: 16, background: "linear-gradient(120deg,#ffffff,#f5f8ff)", boxShadow: "0 5px 18px rgba(25,45,90,.05)" }}>
+      <section aria-label="Three month sales trend" style={{ margin: "0 0 18px", padding: "15px 18px 12px", border: "1px solid #dce5f2", borderRadius: 16, background: "linear-gradient(120deg,#ffffff,#f5f8ff)", boxShadow: "0 5px 18px rgba(25,45,90,.05)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <div><strong style={{ color: "#102d60", fontSize: 13 }}>3-Month Sales Trend</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 2 }}>Daily net POS sales comparison</div></div>
-          <span style={{ color: "#64748b", fontSize: 10 }}>ACTUAL SALES</span>
+          <div><strong style={{ color: "#102d60", fontSize: 14 }}>3-Month Sales Intelligence</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 2 }}>Daily net POS sales • hover over a point to inspect that day</div></div>
+          <span style={{ color: "#087c62", fontSize: 10, fontWeight: 800 }}>● VERIFIED POS ACTIVITY</span>
         </div>
-        <div style={{ display: "flex", gap: 13, flexWrap: "wrap", marginTop: 8 }}>
-          {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#475569", fontSize: 10, fontWeight: 700 }}><i style={{ width: 13, height: 3, borderRadius: 3, background: month.color }} />{month.name}: {formatCurrency(month.total)}</span>)}
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 10 }}>
+          {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#334155", fontSize: 11, fontWeight: 750 }}><i style={{ width: 16, height: 4, borderRadius: 4, background: month.color }} />{month.name}: {formatCurrency(month.total)}</span>)}
         </div>
-        <svg viewBox="0 0 1000 280" role="img" aria-label="Daily sales trend for this month and previous two months" style={{ display: "block", width: "100%", height: 112, marginTop: 2, overflow: "visible" }}>
-          {[0,1,2,3].map((line) => <line key={line} x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" />)}
+        <svg viewBox="0 0 1000 280" preserveAspectRatio="none" role="img" aria-label="Full width daily sales trend for this month and previous two months" style={{ display: "block", width: "100%", height: 190, marginTop: 7, overflow: "visible" }}>
+          {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="3" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(threeMonthMax * (3-line) / 3).replace(".00","")}</text></g>)}
           {threeMonthSeries.map((month) => <g key={month.key}>
-            <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" opacity=".12" />
+            <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".12" />
             <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            {month.points.map((point) => <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - Math.max(0, point.amount) / threeMonthMax * 190} r="5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.name} • Day {point.day} • {formatCurrency(point.amount)}</title></circle>)}
           </g>)}
+          {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
         </svg>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8, marginTop: 4 }}>
+          {threeMonthHighlights.map((item) => <div key={item.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 10px", border: "1px solid #e6ebf4", borderRadius: 10, background: "#fff" }}>
+            <span style={{ color: "#64748b", fontSize: 10 }}><i style={{ display: "inline-block", width: 7, height: 7, borderRadius: 8, background: item.color, marginRight: 6 }} />{item.name} best day</span>
+            <strong style={{ color: "#102d60", fontSize: 11 }}>{item.day ? "Day " + item.day + " · " + formatCurrency(item.amount) : "No sales"}</strong>
+          </div>)}
+        </div>
+        <p style={{ margin: "8px 0 0", color: "#7b8799", fontSize: 9 }}>Daily values are actual recorded net POS sales after completed refunds and exchange settlements. No forecasts or extra database queries.</p>
       </section>
 
       <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
