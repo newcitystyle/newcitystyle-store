@@ -1834,6 +1834,17 @@ export default function AdminDashboardPage() {
     1,
     ...threeMonthSales.flatMap((month) => month.points.map((point) => Math.max(0, point.amount))),
   );
+  // Sales intelligence is derived from the dashboard's already-loaded POS rows.
+  // It performs no additional Supabase reads and excludes future days in the current month.
+  const currentMonthElapsedDays = threeMonthSales[0].points.slice(0, todayStart.getDate());
+  const currentMonthActiveDays = currentMonthElapsedDays.filter((point) => point.amount > 0).length;
+  const currentMonthAveragePerDay = currentMonthElapsedDays.length
+    ? threeMonthSales[0].total / currentMonthElapsedDays.length
+    : 0;
+  const bestSalesDay = currentMonthElapsedDays.reduce(
+    (best, point) => point.amount > best.amount ? point : best,
+    { day: 0, amount: 0 },
+  );
   const threeMonthSeries = [
     { ...threeMonthSales[0], color: "#2563EB", glow: "rgba(37,99,235,.32)", name: "This month" },
     { ...threeMonthSales[1], color: "#D4AF37", glow: "rgba(212,175,55,.28)", name: "Last month" },
@@ -3345,6 +3356,24 @@ export default function AdminDashboardPage() {
             </g>)}
             {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
           </svg>
+        </div>
+        <div style={{ marginTop: 14, padding: 18, border: "1px solid #dbe5f3", borderRadius: 16, background: "linear-gradient(135deg,#f4f8ff,#fffdf5)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div><strong style={{ color: "#102d60", fontSize: 14 }}>Sales Intelligence</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 3 }}>Insights calculated from recorded POS sales already loaded on this dashboard</div></div>
+            <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 13 }}>
+            {[
+              { label: "AVERAGE NET SALES / DAY", value: formatCurrency(currentMonthAveragePerDay), note: "Current month elapsed days" },
+              { label: "BEST SALES DAY", value: bestSalesDay.day ? formatCurrency(bestSalesDay.amount) : "—", note: bestSalesDay.day ? "Day " + bestSalesDay.day + " of this month" : "No recorded sales yet" },
+              { label: "ACTIVE SALES DAYS", value: String(currentMonthActiveDays), note: "Days with positive net sales" },
+              { label: "MONTH-TO-DATE CHANGE", value: monthSalesChange === null ? "—" : (monthSalesChange >= 0 ? "+" : "−") + Math.abs(monthSalesChange).toFixed(1) + "%", note: "Vs same elapsed period last month" },
+            ].map((item) => <div key={item.label} style={{ padding: "12px 13px", borderRadius: 12, border: "1px solid #e4eaf4", background: "#fff", minWidth: 0 }}>
+              <span style={{ display: "block", color: "#718096", fontSize: 9, fontWeight: 900, letterSpacing: .6 }}>{item.label}</span>
+              <strong style={{ display: "block", marginTop: 7, color: "#102d60", fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{item.value}</strong>
+              <small style={{ display: "block", marginTop: 4, color: "#7b8799", fontSize: 9 }}>{item.note}</small>
+            </div>)}
+          </div>
         </div>
         <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
       </section>
