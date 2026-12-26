@@ -1020,32 +1020,32 @@ export default function AdminDashboardPage() {
   ]);
 
   useEffect(() => {
+    // Keep the clock local; do not create Supabase Realtime channels on the free tier.
     const clock = window.setInterval(() => setLiveNow(new Date()), 1000);
     let refreshTimer: number | undefined;
+    let lastRefreshAt = 0;
     const requestRefresh = () => {
       if (document.visibilityState !== "visible") return;
+      // A single dashboard refresh at most every five minutes.
+      const elapsed = Date.now() - lastRefreshAt;
+      if (elapsed < 300000) return;
       if (refreshTimer) window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        lastRefreshAt = Date.now();
         void loadDashboard(false, true);
         void loadProfitSummary();
         void loadTodayOwnerProfit();
-      }, 1200);
+      }, 1000);
     };
-    const channel = supabase
-      .channel("ncs-dashboard-live-sales")
-      .on("postgres_changes", { event: "*", schema: "public", table: "pos_sales" }, requestRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, requestRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, requestRefresh)
-      .subscribe();
-    const fallbackSync = window.setInterval(requestRefresh, 30000);
-    const onVisible = () => { if (document.visibilityState === "visible") requestRefresh(); };
+    const fallbackSync = window.setInterval(requestRefresh, 300000);
+    const onVisible = () => requestRefresh();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(clock);
       window.clearInterval(fallbackSync);
       if (refreshTimer) window.clearTimeout(refreshTimer);
       document.removeEventListener("visibilitychange", onVisible);
-      void supabase.removeChannel(channel);
     };
   }, [loadDashboard, loadProfitSummary, loadTodayOwnerProfit]);
 
