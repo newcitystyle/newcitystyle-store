@@ -2093,6 +2093,21 @@ export default function AdminDashboardPage() {
     };
   }, [successfulPosSales]);
 
+  // Owner Command Center: prioritize work from data already loaded by this dashboard.
+  // No extra database reads and no automatic financial, stock, or order mutations.
+  const ownerCommandCenter = useMemo(() => {
+    const customerDueTotal = creditAccounts.reduce((sum, account) => sum + Math.max(0, toNumber(account.current_balance)), 0);
+    const supplierDueTotal = suppliers.reduce((sum, supplier) => sum + Math.max(0, toNumber(supplier.current_balance)), 0);
+    const urgentStockCount = smartStockPredictions.filter((item) => item.risk === "OUT OF STOCK" || item.risk === "URGENT").length;
+    const actions = [
+      { key: "stock", title: "Review urgent stock", detail: urgentStockCount ? urgentStockCount + " variants need immediate attention" : "No urgent stock alerts in tracked data", count: urgentStockCount, href: "/admin/inventory", priority: urgentStockCount ? 1 : 5 },
+      { key: "orders", title: "Process online orders", detail: "Pending orders awaiting review", count: Math.max(0, dashboardStats.pendingOrders), href: "/admin/orders", priority: dashboardStats.pendingOrders ? 2 : 5 },
+      { key: "customers", title: "Follow up customer dues", detail: formatCurrency(customerDueTotal) + " outstanding across " + creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length + " accounts", count: creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length, href: "/admin/customers", priority: customerDueTotal > 0 ? 3 : 5 },
+      { key: "suppliers", title: "Review supplier payables", detail: formatCurrency(supplierDueTotal) + " outstanding across " + suppliers.filter((s) => toNumber(s.current_balance) > 0).length + " suppliers", count: suppliers.filter((s) => toNumber(s.current_balance) > 0).length, href: "/admin/suppliers", priority: supplierDueTotal > 0 ? 4 : 5 },
+    ];
+    return actions.sort((a, b) => a.priority - b.priority);
+  }, [creditAccounts, dashboardStats.pendingOrders, smartStockPredictions, suppliers]);
+
   const profitRevenue30d = dashboardProfitSummary.revenue;
   const grossProfit30d = dashboardProfitSummary.profit;
   const profitMargin30d =
@@ -3226,6 +3241,29 @@ export default function AdminDashboardPage() {
           </div>)}
         </div>
         <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Customer matching uses phone number when available, otherwise customer name. Figures reflect loaded, successful POS bills only; anonymous bills are excluded.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#0a2e73,#173f80 58%,#263b59)", color: "#fff", boxShadow: "0 14px 36px rgba(10,46,115,.16)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
+          <div>
+            <span style={{ color: "#e8c96a", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>NEW CITY STYLE • OWNER COMMAND CENTER</span>
+            <h2 style={{ margin: "7px 0 4px", fontSize: 23 }}>Your priority action plan</h2>
+            <p style={{ margin: 0, color: "#dbe6f7", fontSize: 12 }}>A single view of what deserves attention next. Review each item before taking action.</p>
+          </div>
+          <span style={{ padding: "7px 11px", borderRadius: 99, background: "rgba(255,255,255,.12)", color: "#f8e7aa", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(205px,1fr))", gap: 10, marginTop: 18 }}>
+          {ownerCommandCenter.map((item, index) => <div key={item.key} style={{ padding: 14, borderRadius: 13, background: "rgba(255,255,255,.97)", color: "#172554", border: "1px solid rgba(255,255,255,.45)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#a17b20", fontSize: 9, fontWeight: 900 }}>PRIORITY {index + 1}</span>
+              <strong style={{ color: item.count > 0 ? "#b45309" : "#087c62", fontSize: 19 }}>{item.count}</strong>
+            </div>
+            <h3 style={{ margin: "9px 0 5px", fontSize: 14 }}>{item.title}</h3>
+            <p style={{ minHeight: 32, margin: 0, color: "#64748b", fontSize: 11 }}>{item.detail}</p>
+            <Link href={item.href} style={{ display: "inline-block", marginTop: 12, color: "#0a2e73", fontSize: 11, fontWeight: 900 }}>Review workspace →</Link>
+          </div>)}
+        </div>
+        <p style={{ margin: "13px 0 0", color: "#dbe6f7", fontSize: 10 }}>Planning guidance only. Counts and balances come from data already loaded on this dashboard; no bills, payments, dues, stock, or orders are changed automatically.</p>
       </section>
 
       <section className="googleBusinessPanel">
