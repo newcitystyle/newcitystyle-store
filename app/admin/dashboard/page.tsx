@@ -67,6 +67,15 @@ type WebsiteVisit = {
   metadata?: Record<string, unknown> | null;
 };
 
+type V60SalesRow = {
+  id: string;
+  invoice_number?: string | null;
+  total_amount?: number | string | null;
+  created_at?: string | null;
+  is_deleted?: boolean | null;
+  source?: string | null;
+};
+
 type PosSale = {
   id: string;
   invoice_number?: string | null;
@@ -561,6 +570,7 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [visits, setVisits] = useState<WebsiteVisit[]>([]);
   const [posSales, setPosSales] = useState<PosSale[]>([]);
+  const [v60Sales, setV60Sales] = useState<V60SalesRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [creditAccounts, setCreditAccounts] = useState<CreditAccount[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -815,6 +825,7 @@ export default function AdminDashboardPage() {
           ordersResult,
           visitsResult,
           posSalesResult,
+          v60SalesResult,
           expensesResult,
           creditResult,
           suppliersResult,
@@ -856,6 +867,9 @@ export default function AdminDashboardPage() {
             .eq("is_deleted", false)
             .order("created_at", { ascending: false })
             .limit(5000),
+
+          // Read-only V60 bills missing from the legacy POS table; never write or reconcile bills here.
+          supabase.rpc("ncs_v91_list_v60"),
 
           supabase
             .from("expenses")
@@ -953,6 +967,11 @@ export default function AdminDashboardPage() {
         );
         setOrders((ordersResult.data || []) as Order[]);
         setPosSales((posSalesResult.data || []) as PosSale[]);
+        setV60Sales(
+          v60SalesResult.error
+            ? []
+            : ((Array.isArray(v60SalesResult.data) ? v60SalesResult.data : []) as V60SalesRow[]),
+        );
         setExpenses((expensesResult.data || []) as Expense[]);
         setCreditAccounts(creditLedger.accounts);
         setSuppliers((suppliersResult.data || []) as Supplier[]);
@@ -1797,6 +1816,18 @@ export default function AdminDashboardPage() {
             return !Number.isNaN(date.getTime()) && dateKey(date) === key;
           })
           .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+        const posInvoiceKeys = new Set(
+          successfulPosSales.map((sale) => (sale.invoice_number || "").trim().toLowerCase()).filter(Boolean),
+        );
+        const v60SalesForDay = v60Sales
+          .filter((sale) => {
+            if (sale.is_deleted || sale.source !== "V60_CLOUD_UNRECONCILED" || !sale.created_at) return false;
+            const invoice = (sale.invoice_number || "").trim().toLowerCase();
+            if (invoice && posInvoiceKeys.has(invoice)) return false;
+            const date = new Date(sale.created_at);
+            return !Number.isNaN(date.getTime()) && dateKey(date) === key;
+          })
+          .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
         const refunds = posRefunds
           .filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed")
           .filter((row) => {
@@ -1818,7 +1849,7 @@ export default function AdminDashboardPage() {
             const direction = (row.settlement_direction || "").trim().toLowerCase();
             return direction === "collect" ? sum + amount : direction === "refund" ? sum - amount : sum;
           }, 0);
-        return { day: dayIndex + 1, amount: sales - refunds + exchanges };
+        return { day: dayIndex + 1, amount: sales + v60SalesForDay - refunds + exchanges };
       });
       return {
         key: dateKey(monthDate).slice(0, 7),
@@ -1828,7 +1859,7 @@ export default function AdminDashboardPage() {
         points,
       };
     });
-  }, [exchangeSettlements, posRefunds, successfulPosSales, todayStart]);
+  }, [exchangeSettlements, posRefunds, successfulPosSales, todayStart, v60Sales]);
 
   const threeMonthMax = Math.max(
     1,
