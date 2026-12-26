@@ -573,6 +573,8 @@ export default function AdminDashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [liveNow, setLiveNow] = useState(() => new Date());
+  const [dataUpdatedAt, setDataUpdatedAt] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [visitorError, setVisitorError] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
@@ -785,9 +787,9 @@ export default function AdminDashboardPage() {
   }, []);
 
   const loadDashboard = useCallback(
-    async (showRefresh = false) => {
+    async (showRefresh = false, silent = false) => {
       if (showRefresh) setRefreshing(true);
-      else setLoading(true);
+      else if (!silent) setLoading(true);
 
       setErrorMessage("");
       setVisitorError("");
@@ -987,6 +989,7 @@ export default function AdminDashboardPage() {
             (visitsResult.data || []) as WebsiteVisit[],
           );
         }
+        setDataUpdatedAt(new Date());
       } catch (error) {
         console.error("Admin dashboard load error:", error);
         setErrorMessage(
@@ -995,7 +998,7 @@ export default function AdminDashboardPage() {
             : "Unable to load dashboard data.",
         );
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
         setRefreshing(false);
       }
     },
@@ -1015,6 +1018,18 @@ export default function AdminDashboardPage() {
     loadProfitSummary,
     loadTodayOwnerProfit,
   ]);
+
+  useEffect(() => {
+    const clock = window.setInterval(() => setLiveNow(new Date()), 1000);
+    const sync = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadDashboard(false, true);
+        void loadProfitSummary();
+        void loadTodayOwnerProfit();
+      }
+    }, 60000);
+    return () => { window.clearInterval(clock); window.clearInterval(sync); };
+  }, [loadDashboard, loadProfitSummary, loadTodayOwnerProfit]);
 
   const todayStart = startOfLocalDay();
   const monthStart = startOfMonth();
@@ -2196,6 +2211,12 @@ export default function AdminDashboardPage() {
           <div><span>NEW CITY STYLE</span><strong>STORE MANAGEMENT</strong></div>
         </div>
         <div className="ncsHeaderStatus"><i /> LIVE BUSINESS DATA <span>•</span> {adminEmail || "Administrator"}</div>
+        <div className="ncsLiveTicker" aria-live="off">
+          <span className="ncsLiveBadge"><i /> LIVE</span>
+          <strong>{liveNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })}</strong>
+          <span className="ncsLiveSales">TODAY SALES <b>{formatCurrency(business.todaySales)}</b></span>
+          <small>{dataUpdatedAt ? "Synced " + dataUpdatedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) : "Syncing business data..."}</small>
+        </div>
         <div className="ncsHeaderActions">
           <button type="button" className={refreshing ? "refreshButton refreshing" : "refreshButton"} onClick={() => { void loadDashboard(true); void loadGoogleBusinessStatus(true); void loadAppDownloadStats(true); void loadProfitSummary(); void loadTodayOwnerProfit(); }} disabled={refreshing}>{refreshing ? "Refreshing…" : "↻ Refresh"}</button>
           <Link href="/admin/pos" className="newBillButton">＋ Create Bill</Link>
@@ -2257,6 +2278,15 @@ export default function AdminDashboardPage() {
           border-radius:24px!important;
           box-shadow:0 18px 42px rgba(10,46,115,.14)!important;
         }
+        .ncsLiveTicker { display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:8px 12px;margin:0 8px;border:1px solid rgba(212,175,55,.32);border-radius:14px;background:linear-gradient(135deg,rgba(8,35,82,.94),rgba(17,76,111,.94));color:#fff;box-shadow:0 7px 18px rgba(7,29,69,.12);font-variant-numeric:tabular-nums; }
+        .ncsLiveTicker > strong {font-size:13px;letter-spacing:.3px;white-space:nowrap}
+        .ncsLiveBadge {display:inline-flex;align-items:center;gap:5px;color:#b8f5d2;font-size:9px;font-weight:900;letter-spacing:.8px}
+        .ncsLiveBadge i {width:7px;height:7px;border-radius:50%;background:#32d583;box-shadow:0 0 0 4px rgba(50,213,131,.13);animation:ncsLiveBlink 1.8s ease-in-out infinite}
+        .ncsLiveSales {font-size:9px;color:#d7e5ff;white-space:nowrap}
+        .ncsLiveSales b {margin-left:4px;color:#f6d778;font-size:12px}
+        .ncsLiveTicker small {font-size:9px;color:#c3d5f5;white-space:nowrap}
+        @keyframes ncsLiveBlink {50%{opacity:.45;box-shadow:0 0 0 6px rgba(50,213,131,.04)}}
+        @media(max-width:760px){.ncsLiveTicker{width:100%;margin:8px 0}}
         .dashboardPage.ncsAdvancedDashboard {
           --mx-ink:#1b1732;
           --mx-violet:#6d4dff;
