@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     let answer = "";
     let mode: "ai" | "smart-fallback" = "smart-fallback";
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-    const apiToken = process.env.CLOUDFLARE_AI_API_TOKEN?.trim();
+    const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
 
     if (accountId && apiToken) {
       try {
