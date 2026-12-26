@@ -7267,6 +7267,21 @@ export default function AdminLayout({
           box-shadow:inset 3px 0 #d4af37 !important;
         }
 
+
+        .ncsAdminShell .ncsMenuGroupButton::before,
+        .ncsAdminShell .ncsMenuGroupButton::after,
+        .ncsAdminShell .ncsMenuGroupIcon::before,
+        .ncsAdminShell .ncsMenuGroupIcon::after,
+        .ncsAdminShell .ncsCollapsedGroupButton::before,
+        .ncsAdminShell .ncsCollapsedGroupButton::after,
+        .ncsAdminShell .ncsMenuGroupButton span::before,
+        .ncsAdminShell .ncsMenuGroupButton span::after {
+          content:none !important;display:none !important;background:none !important;box-shadow:none !important;animation:none !important;
+        }
+        .ncsAdminShell .ncsMenuGroupButton {background:transparent !important;border:0 !important;box-shadow:none !important}
+        .ncsAdminShell .ncsMenuGroupButton:hover {background:rgba(212,175,55,.09) !important;border-radius:11px !important}
+        .ncsAdminShell .ncsMenuGroupIcon {background:rgba(212,175,55,.10) !important;border:1px solid rgba(212,175,55,.25) !important;color:#f5d778 !important}
+
       `}</style>
     </div>
   );
