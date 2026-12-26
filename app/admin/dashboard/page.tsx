@@ -8515,6 +8515,32 @@ function AlertRow({
           color: ${GOLD};
           font-size: 10px;
         }
+
+        /* Active dashboard KPI cards: readable high-contrast owner view */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric {
+          background:linear-gradient(145deg,#12366f 0%,#1b5885 100%) !important;
+          border:1px solid rgba(212,175,55,.30) !important;
+          border-left:1px solid rgba(212,175,55,.30) !important;
+          border-radius:18px !important;
+          box-shadow:0 10px 24px rgba(10,35,82,.10) !important;
+          padding:18px !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::after {
+          content:none !important;display:none !important;animation:none !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span {
+          color:#f8dc83 !important;background:transparent !important;border:0 !important;padding:0 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong {
+          color:#fff !important;background:transparent !important;border:0 !important;padding:0 !important;font-weight:950 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit strong {color:#8ff0c5 !important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small {
+          color:rgba(255,255,255,.86) !important;background:transparent !important;border:0 !important;padding:0 !important;
+        }
       `}</style>
     </Link>
   );
