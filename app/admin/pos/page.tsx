@@ -8681,6 +8681,66 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
         completedAt: new Date().toISOString(),
       };
 
+      // Owner phone push is sent only after the cloud RPC and the bill's
+      // required payment/credit updates have succeeded. Push failure never blocks POS.
+      void (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const accessToken = sessionData.session?.access_token;
+          if (!accessToken) return;
+          const knownCostItems = saleSnapshot.items.filter(
+            (item) => !item.isQuickItem && item.purchasePriceKnown === true && toNumber(item.purchasePrice) > 0,
+          );
+          const realisedRevenueFactor = saleSnapshot.subtotal > 0
+            ? Math.max(0, Math.min(1, saleSnapshot.totalAmount / saleSnapshot.subtotal))
+            : 0;
+          const trackedRevenue = knownCostItems.reduce(
+            (sum, item) => sum + Math.max(0, item.price) * Math.max(0, item.quantity) * realisedRevenueFactor,
+            0,
+          );
+          const trackedCost = knownCostItems.reduce(
+            (sum, item) => sum + Math.max(0, toNumber(item.purchasePrice)) * Math.max(0, item.quantity),
+            0,
+          );
+          const trackedProfit = trackedRevenue - trackedCost;
+          const profit = knownCostItems.length > 0 ? {
+            amount: Number(trackedProfit.toFixed(2)),
+            marginPercent: trackedRevenue > 0 ? Number(((trackedProfit / trackedRevenue) * 100).toFixed(2)) : null,
+            trackedRevenue: Number(trackedRevenue.toFixed(2)),
+            trackedCost: Number(trackedCost.toFixed(2)),
+            label: "Tracked items only • quick/unknown-cost items excluded",
+          } : null;
+          const response = await fetch("/api/admin/owner-bill-push", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({
+              action: "bill-created",
+              sale: {
+                saleId: saleSnapshot.saleId,
+                invoiceNumber: saleSnapshot.invoiceNumber,
+                customerName: saleSnapshot.customerName,
+                totalAmount: saleSnapshot.totalAmount,
+                paidAmount: saleSnapshot.paidAmount,
+                dueAmount: saleSnapshot.dueAmount,
+                paymentMethod: saleSnapshot.paymentMethod,
+                items: saleSnapshot.items.slice(0, 12).map((item) => ({
+                  name: item.name, quantity: item.quantity, price: item.price,
+                  size: item.size, color: item.color,
+                })),
+                profit,
+                body: `${saleSnapshot.customerName || "Walk-in Customer"} • ${saleSnapshot.invoiceNumber} • ${formatCurrency(saleSnapshot.totalAmount)}`,
+              },
+            }),
+          });
+          const pushResult = await response.json();
+          if (!response.ok || !pushResult.ok) {
+            console.info("Owner bill notification was not delivered:", pushResult?.error || response.status);
+          }
+        } catch (pushError) {
+          console.info("Owner bill notification failed; POS sale remains saved:", pushError);
+        }
+      })();
+
       setCompletedSale(saleSnapshot);
 
       if (activeHeldBillId) {
