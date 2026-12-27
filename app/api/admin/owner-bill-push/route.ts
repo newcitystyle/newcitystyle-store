@@ -82,6 +82,51 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, enabled: true }, { headers: NO_STORE });
     }
 
+    if (body.action === "test-push") {
+      getVapid();
+      const { data: devices, error: deviceError } = await ctx.admin.from("ncs_owner_web_push_subscriptions")
+        .select("id,endpoint,p256dh,auth").eq("owner_email", ctx.ownerEmail).eq("is_active", true);
+      if (deviceError) throw deviceError;
+      if (!devices?.length) return NextResponse.json({ ok: true, sent: 0, failed: 0, reason: "No owner phone is subscribed." }, { headers: NO_STORE });
+
+      const testId = `test-${Date.now()}`;
+      const payload = JSON.stringify({
+        kind: "ncs_owner_bill",
+        test: true,
+        title: "NEW CITY STYLE • TEST ALERT",
+        body: "This is a notification test. No bill was created.",
+        url: "/admin/dashboard?owner-push-test=1",
+        invoiceNumber: testId,
+        customerName: "TEST ALERT — NO BILL CREATED",
+        totalAmount: 0,
+        paidAmount: 0,
+        dueAmount: 0,
+        paymentMethod: "TEST",
+        items: [],
+        createdAt: new Date().toISOString(),
+      });
+      const results = await Promise.allSettled(devices.map(async (device) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+            payload,
+            { TTL: 60, urgency: "high" },
+          );
+        } catch (error) {
+          const statusCode = (error as { statusCode?: number })?.statusCode;
+          if (statusCode === 404 || statusCode === 410) {
+            await ctx.admin.from("ncs_owner_web_push_subscriptions")
+              .update({ is_active: false, updated_at: new Date().toISOString() }).eq("id", device.id);
+          }
+          throw error;
+        }
+      }));
+      const sent = results.filter((result) => result.status === "fulfilled").length;
+      const failed = results.length - sent;
+      console.info("NCS_OWNER_BILL_PUSH_TEST_DELIVERY", { sent, failed, activeDevices: devices.length });
+      return NextResponse.json({ ok: true, sent, failed }, { headers: NO_STORE });
+    }
+
     if (body.action !== "bill-created" || !body.sale) {
       return NextResponse.json({ ok: false, error: "Unsupported owner push action." }, { status: 400, headers: NO_STORE });
     }
