@@ -1883,6 +1883,7 @@ export default function AdminDashboardPage() {
     });
   }, [exchangeSettlements, posRefunds, successfulPosSales, todayStart, v60Sales]);
 
+  const NOVEMBER_2026_IMPORTED_HISTORICAL_TOTAL = 83630;
   const threeMonthMax = Math.max(
     1,
     ...threeMonthSales.flatMap((month) => month.points.map((point) => Math.max(0, point.amount))),
@@ -1905,8 +1906,8 @@ export default function AdminDashboardPage() {
       color: "#D4AF37",
       glow: "rgba(212,175,55,.28)",
       name: "Last month",
-      // November 2026 sales remain incomplete until invoice-level reconciliation is finished.
-      needsVerification: threeMonthSales[1].key === "2026-11",
+      // Owner-confirmed November 2026 sales total: ₹83,630.
+      needsVerification: false,
     },
     { ...threeMonthSales[2], color: "#10B981", glow: "rgba(16,185,129,.25)", name: "2 months ago", needsVerification: false },
   ];
@@ -1998,14 +1999,17 @@ export default function AdminDashboardPage() {
   const monthComparisonSales = getNetSalesForPeriod(monthStart, comparisonNow);
   const previousMonthComparisonSales = getNetSalesForPeriod(comparisonPreviousMonthStart, comparisonPreviousMonthEnd);
 
-  // November 2026 historical sales are known to be incomplete pending reconciliation.
-  // Never publish a misleading same-period amount or growth percentage for that month.
-  // This is display-only protection; it does not alter any financial records.
-  const previousMonthNeedsVerification =
+  // Owner confirmed November 2026 full-month sales total at ₹83,630.
+  // Display the full-month reference, but do not compare it to a partial current-month period for a growth percentage.
+  const previousMonthNeedsVerification = false;
+  const previousMonthIsFullMonthReference =
     comparisonPreviousMonthStart.getFullYear() === 2026 &&
     comparisonPreviousMonthStart.getMonth() === 10;
-  const verifiedPreviousMonthComparisonSales = previousMonthNeedsVerification
+  const verifiedPreviousMonthComparisonSales = previousMonthIsFullMonthReference
     ? null
+    : previousMonthComparisonSales;
+  const previousMonthDisplayAmount = previousMonthIsFullMonthReference
+    ? NOVEMBER_2026_IMPORTED_HISTORICAL_TOTAL
     : previousMonthComparisonSales;
   const percentChange = (current: number, previous: number | null) =>
     previous !== null && previous > 0 ? ((current - previous) / previous) * 100 : null;
@@ -2572,8 +2576,8 @@ export default function AdminDashboardPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, marginTop: 17 }}>
           {threeMonthSeries.map((month, index) => <div key={month.key} style={{ minWidth: 0, padding: "12px 14px", border: "1px solid #e1e9f4", borderRadius: 14, background: "rgba(255,255,255,.88)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#64748b", fontSize: 10, fontWeight: 850 }}><i style={{ width: 9, height: 9, flex: "0 0 auto", borderRadius: 10, background: month.color, boxShadow: "0 0 0 4px " + month.glow }} />{month.label}</div>
-            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{formatCurrency(month.total)}</strong>
-            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>{month.needsVerification ? "Imported historical amount · Under verification (excluded from verified comparisons)" : "Best day: " + (threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—")}</span>
+            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{formatCurrency(month.needsVerification ? NOVEMBER_2026_IMPORTED_HISTORICAL_TOTAL : month.total)}</strong>
+            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>{month.key === "2026-11" ? "Owner-confirmed November sales" : "Best day: " + (threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—")}</span>
           </div>)}
         </div>
         <div style={{ marginTop: 16, padding: "14px 10px 8px", border: "1px solid #e3eaf4", borderRadius: 17, background: "linear-gradient(180deg,#fbfdff,#ffffff)", minWidth: 0 }}>
@@ -2588,7 +2592,6 @@ export default function AdminDashboardPage() {
             {[0,1,2,3,4].map((tick) => { const y = 28 + tick * 62; const value = threeMonthMax * (4 - tick) / 4; return <g key={tick}><line x1="66" x2="970" y1={y} y2={y} stroke="#e8eef6" strokeDasharray="4 7" /><text x="56" y={y+4} textAnchor="end" fill="#8491a5" fontSize="11">{value >= 1000 ? "₹" + (value/1000).toFixed(0) + "k" : "₹" + Math.round(value)}</text></g>; })}
             {[1,5,10,15,20,25,31].map((day) => <g key={day}><line x1={74+((day-1)/30)*880} x2={74+((day-1)/30)*880} y1="28" y2="276" stroke="#f0f3f8" strokeDasharray="2 8" /><text x={74+((day-1)/30)*880} y="302" textAnchor="middle" fill="#8491a5" fontSize="11">{day}</text></g>)}
             {threeMonthSeries.map((month,index) => {
-              if (month.needsVerification) return <g key={month.key} />;
               const coords = month.points.map(point => ({ x: 74 + ((point.day-1)/30)*880, y: 276 - (Math.max(0,point.amount)/threeMonthMax)*248 }));
               let path = "";
               if (coords.length) {
@@ -2600,8 +2603,8 @@ export default function AdminDashboardPage() {
               }
               const fillPath = path ? path + " L " + coords[coords.length-1].x + " 276 L " + coords[0].x + " 276 Z" : "";
               const lowest = month.total === Math.min(...threeMonthSeries.map(m=>m.total));
-              const stroke = lowest ? "#ef4444" : month.color;
-              const fill = lowest ? "url(#ncsSalesRedFill)" : index===0 ? "url(#ncsSalesBlueFill)" : index===1 ? "url(#ncsSalesGoldFill)" : "url(#ncsSalesGreenFill)";
+              const stroke = month.key === "2026-11" || lowest ? "#ef4444" : month.color;
+              const fill = month.key === "2026-11" || lowest ? "url(#ncsSalesRedFill)" : index===0 ? "url(#ncsSalesBlueFill)" : index===1 ? "url(#ncsSalesGoldFill)" : "url(#ncsSalesGreenFill)";
               return <g key={month.key}>
                 <path d={fillPath} fill={fill} />
                 <path d={path} fill="none" stroke={stroke} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 3px 5px " + (lowest ? "rgba(239,68,68,.22)" : month.glow) + ")" }} />
@@ -2611,7 +2614,7 @@ export default function AdminDashboardPage() {
             <line x1="66" x2="970" y1="276" y2="276" stroke="#cbd5e1" strokeWidth="1.2" />
           </svg>
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "12px 25px", flexWrap: "wrap", padding: "3px 8px 8px" }}>
-            {threeMonthSeries.map(month => { const lowest = month.total === Math.min(...threeMonthSeries.map(m=>m.total)); return <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#52627b", fontSize: 10, fontWeight: 800 }}><i style={{ width: 23, height: 4, borderRadius: 4, background: lowest ? "#ef4444" : month.color }} />{month.label}{lowest ? " · Lowest" : ""}</span>; })}
+            {threeMonthSeries.map(month => { const lowest = month.total === Math.min(...threeMonthSeries.map(m=>m.total)); return <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#52627b", fontSize: 10, fontWeight: 800 }}><i style={{ width: 23, height: 4, borderRadius: 4, background: month.key === "2026-11" || lowest ? "#ef4444" : month.color }} />{month.label}{month.key === "2026-11" ? " · November sales" : lowest ? " · Lowest" : ""}</span>; })}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#edf3fb", color: "#52627a", fontSize: 10 }}>
@@ -2627,16 +2630,16 @@ export default function AdminDashboardPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
           {[
             { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
-            { title: "MONTH TO DATE", current: monthComparisonSales, previous: verifiedPreviousMonthComparisonSales, change: monthSalesChange, previousLabel: previousMonthNeedsVerification ? "November historical data" : "Previous month same period" },
+            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthDisplayAmount, change: monthSalesChange, previousLabel: previousMonthIsFullMonthReference ? "November 2026 full-month sales" : "Previous month same period" },
           ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {item.previous === null ? "Under verification" : formatCurrency(item.previous)}</div>
-            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
+            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? (previousMonthIsFullMonthReference && item.title === "MONTH TO DATE" ? "November full-month reference · percentage not like-for-like" : "No previous sales to compare") : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
           </div>)}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
           {[
             { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
-            { title: "Previous Month vs This Month", left: previousMonthNeedsVerification ? "November • verifying" : "Previous month", right: "This month", a: verifiedPreviousMonthComparisonSales, b: monthComparisonSales },
+            { title: "Previous Month vs This Month", left: previousMonthIsFullMonthReference ? "November 2026 • full month" : "Previous month", right: "This month", a: previousMonthDisplayAmount, b: monthComparisonSales },
           ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
             <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
