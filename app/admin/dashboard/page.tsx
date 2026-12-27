@@ -826,6 +826,7 @@ export default function AdminDashboardPage() {
           visitsResult,
           posSalesResult,
           v60SalesResult,
+          dashboardArchiveResult,
           expensesResult,
           creditResult,
           suppliersResult,
@@ -870,6 +871,9 @@ export default function AdminDashboardPage() {
 
           // Read-only V60 bills missing from the legacy POS table; never write or reconcile bills here.
           supabase.rpc("ncs_v91_list_v60"),
+
+          // Read-only historical desktop archive + unmatched sync inbox rows for sales trend only.
+          supabase.rpc("ncs_dashboard_three_month_archive_v1"),
 
           supabase
             .from("expenses")
@@ -967,11 +971,13 @@ export default function AdminDashboardPage() {
         );
         setOrders((ordersResult.data || []) as Order[]);
         setPosSales((posSalesResult.data || []) as PosSale[]);
-        setV60Sales(
-          v60SalesResult.error
-            ? []
-            : ((Array.isArray(v60SalesResult.data) ? v60SalesResult.data : []) as V60SalesRow[]),
-        );
+        const liveV60Rows = v60SalesResult.error
+          ? []
+          : ((Array.isArray(v60SalesResult.data) ? v60SalesResult.data : []) as V60SalesRow[]);
+        const historicalArchiveRows = dashboardArchiveResult.error
+          ? []
+          : ((Array.isArray(dashboardArchiveResult.data) ? dashboardArchiveResult.data : []) as V60SalesRow[]);
+        setV60Sales([...liveV60Rows, ...historicalArchiveRows]);
         setExpenses((expensesResult.data || []) as Expense[]);
         setCreditAccounts(creditLedger.accounts);
         setSuppliers((suppliersResult.data || []) as Supplier[]);
@@ -1797,6 +1803,17 @@ export default function AdminDashboardPage() {
 
 
   const threeMonthSales = useMemo(() => {
+    const posInvoiceKeys = new Set(successfulPosSales.map((sale) => (sale.invoice_number || "").trim().toLowerCase()).filter(Boolean));
+    const supplementalByInvoice = new Map<string, V60SalesRow>();
+    const sourcePriority = (source?: string | null) => source === "V60_CLOUD_UNRECONCILED" ? 1 : source === "DESKTOP_SYNC_INBOX" ? 2 : source === "V68_BILLING_ARCHIVE" ? 3 : 4;
+    for (const sale of v60Sales) {
+      if (sale.is_deleted || !sale.created_at) continue;
+      const invoice = (sale.invoice_number || "").trim().toLowerCase();
+      if (!invoice || posInvoiceKeys.has(invoice)) continue;
+      const current = supplementalByInvoice.get(invoice);
+      if (!current || sourcePriority(sale.source) < sourcePriority(current.source)) supplementalByInvoice.set(invoice, sale);
+    }
+    const supplementalSales = Array.from(supplementalByInvoice.values());
     return [0, 1, 2].map((monthOffset) => {
       const monthDate = new Date(
         todayStart.getFullYear(),
@@ -1816,18 +1833,12 @@ export default function AdminDashboardPage() {
             return !Number.isNaN(date.getTime()) && dateKey(date) === key;
           })
           .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
-        const posInvoiceKeys = new Set(
-          successfulPosSales.map((sale) => (sale.invoice_number || "").trim().toLowerCase()).filter(Boolean),
-        );
-        const v60SalesForDay = v60Sales
+        const supplementalSalesForDay = supplementalSales
           .filter((sale) => {
-            if (sale.is_deleted || sale.source !== "V60_CLOUD_UNRECONCILED" || !sale.created_at) return false;
-            const invoice = (sale.invoice_number || "").trim().toLowerCase();
-            if (invoice && posInvoiceKeys.has(invoice)) return false;
-            const date = new Date(sale.created_at);
+            const date = new Date(sale.created_at || "");
             return !Number.isNaN(date.getTime()) && dateKey(date) === key;
           })
-          .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+          .reduce((sum, sale) => sum + Math.max(0, toNumber(sale.total_amount)), 0);
         const refunds = posRefunds
           .filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed")
           .filter((row) => {
@@ -1849,7 +1860,7 @@ export default function AdminDashboardPage() {
             const direction = (row.settlement_direction || "").trim().toLowerCase();
             return direction === "collect" ? sum + amount : direction === "refund" ? sum - amount : sum;
           }, 0);
-        return { day: dayIndex + 1, amount: sales + v60SalesForDay - refunds + exchanges };
+        return { day: dayIndex + 1, amount: sales + supplementalSalesForDay - refunds + exchanges };
       });
       return {
         key: dateKey(monthDate).slice(0, 7),
