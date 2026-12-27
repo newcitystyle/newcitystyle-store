@@ -2333,7 +2333,6 @@ export default function AdminDashboardPage() {
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard{min-height:102px!important;padding:13px!important}.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard strong{font-size:19px!important}}
 
         
-      `}
             `}</style>
       </main>
     );
