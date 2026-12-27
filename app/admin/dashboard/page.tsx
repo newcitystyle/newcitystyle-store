@@ -80,6 +80,15 @@ type PosSale = {
   created_at?: string | null;
 };
 
+type SalesArchiveRow = {
+  id: string;
+  invoice_number?: string | null;
+  total_amount?: number | string | null;
+  created_at?: string | null;
+  is_deleted?: boolean | null;
+  source?: string | null;
+};
+
 type Expense = {
   id: string;
   expense_date: string;
@@ -560,6 +569,7 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [visits, setVisits] = useState<WebsiteVisit[]>([]);
   const [posSales, setPosSales] = useState<PosSale[]>([]);
+  const [salesArchiveRows, setSalesArchiveRows] = useState<SalesArchiveRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [creditAccounts, setCreditAccounts] = useState<CreditAccount[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -806,6 +816,22 @@ export default function AdminDashboardPage() {
 
         setAdminEmail(user.email || "");
 
+        if ((user.email || "").trim().toLowerCase() !== "badri.nsv@gmail.com") {
+          await supabase.auth.signOut({ scope: "local" });
+          router.replace("/admin/login");
+          return;
+        }
+
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
+        if (!session?.access_token) {
+          throw new Error("Owner session expired. Please sign in again.");
+        }
+
         const [
           productsResult,
           variantsResult,
@@ -819,6 +845,7 @@ export default function AdminDashboardPage() {
           cashTransactionsResult,
           exchangeSettlementsResult,
           posRefundsResult,
+          salesArchiveResponse,
         ] = await Promise.all([
           supabase
             .from("products")
@@ -906,6 +933,12 @@ export default function AdminDashboardPage() {
             )
             .order("created_at", { ascending: false })
             .limit(5000),
+
+          fetch("/api/admin/dashboard-sales-archive", {
+            method: "GET",
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: "no-store",
+          }),
         ]);
 
         if (productsResult.error) throw productsResult.error;
@@ -942,6 +975,22 @@ export default function AdminDashboardPage() {
           );
         }
 
+        const salesArchiveData = await salesArchiveResponse.json();
+        if (!salesArchiveResponse.ok || !salesArchiveData?.ok) {
+          throw new Error(
+            typeof salesArchiveData?.error === "string"
+              ? salesArchiveData.error
+              : "Unable to load archived POS sales.",
+          );
+        }
+
+        const loadedArchiveRows = Array.isArray(salesArchiveData.archiveRows)
+          ? (salesArchiveData.archiveRows as SalesArchiveRow[])
+          : [];
+        const loadedV60Rows = Array.isArray(salesArchiveData.v60Rows)
+          ? (salesArchiveData.v60Rows as SalesArchiveRow[])
+          : [];
+
         setProducts((productsResult.data || []) as Product[]);
         setVariants(
           variantsResult.error
@@ -950,6 +999,7 @@ export default function AdminDashboardPage() {
         );
         setOrders((ordersResult.data || []) as Order[]);
         setPosSales((posSalesResult.data || []) as PosSale[]);
+        setSalesArchiveRows([...loadedV60Rows, ...loadedArchiveRows]);
         setExpenses((expensesResult.data || []) as Expense[]);
         setCreditAccounts(creditLedger.accounts);
         setSuppliers((suppliersResult.data || []) as Supplier[]);
@@ -1744,6 +1794,37 @@ export default function AdminDashboardPage() {
 
 
   const threeMonthSales = useMemo(() => {
+    const posInvoiceKeys = new Set(
+      successfulPosSales
+        .map((sale) => (sale.invoice_number || "").trim().toLowerCase())
+        .filter(Boolean),
+    );
+    const supplementalByInvoice = new Map<string, SalesArchiveRow>();
+    const sourcePriority = (source?: string | null) =>
+      source === "V60_CLOUD_UNRECONCILED"
+        ? 1
+        : source === "DESKTOP_SYNC_INBOX"
+          ? 2
+          : source === "V68_BILLING_ARCHIVE"
+            ? 3
+            : 4;
+
+    for (const row of salesArchiveRows) {
+      if (row.is_deleted || !row.created_at) continue;
+      const invoice = (row.invoice_number || "").trim().toLowerCase();
+      if (invoice && posInvoiceKeys.has(invoice)) continue;
+      const dedupeKey = invoice || `archive-id:${row.id}`;
+      const current = supplementalByInvoice.get(dedupeKey);
+      if (
+        !current ||
+        sourcePriority(row.source) < sourcePriority(current.source)
+      ) {
+        supplementalByInvoice.set(dedupeKey, row);
+      }
+    }
+
+    const supplementalSales = Array.from(supplementalByInvoice.values());
+
     return [0, 1, 2].map((monthOffset) => {
       const monthDate = new Date(
         todayStart.getFullYear(),
@@ -1763,6 +1844,15 @@ export default function AdminDashboardPage() {
             return !Number.isNaN(date.getTime()) && dateKey(date) === key;
           })
           .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+        const recoveredSales = supplementalSales
+          .filter((sale) => {
+            const date = new Date(sale.created_at || "");
+            return !Number.isNaN(date.getTime()) && dateKey(date) === key;
+          })
+          .reduce(
+            (sum, sale) => sum + Math.max(0, toNumber(sale.total_amount)),
+            0,
+          );
         const refunds = posRefunds
           .filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed")
           .filter((row) => {
@@ -1784,7 +1874,10 @@ export default function AdminDashboardPage() {
             const direction = (row.settlement_direction || "").trim().toLowerCase();
             return direction === "collect" ? sum + amount : direction === "refund" ? sum - amount : sum;
           }, 0);
-        return { day: dayIndex + 1, amount: sales - refunds + exchanges };
+        return {
+          day: dayIndex + 1,
+          amount: sales + recoveredSales - refunds + exchanges,
+        };
       });
       return {
         key: dateKey(monthDate).slice(0, 7),
@@ -1794,7 +1887,7 @@ export default function AdminDashboardPage() {
         points,
       };
     });
-  }, [exchangeSettlements, posRefunds, successfulPosSales, todayStart]);
+  }, [exchangeSettlements, posRefunds, salesArchiveRows, successfulPosSales, todayStart]);
 
   const threeMonthMax = Math.max(
     1,
