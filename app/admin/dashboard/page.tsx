@@ -2271,7 +2271,7 @@ export default function AdminDashboardPage() {
 
 
 
-      `}/* PREMIUM COLOR SYSTEM — executive KPI, profit intelligence and quick actions */
+/* PREMIUM COLOR SYSTEM — executive KPI, profit intelligence and quick actions */
         .dashboardPage.ncsAdvancedDashboard .executivePulseMetric{
           border:1px solid rgba(255,255,255,.24)!important;
           border-radius:18px!important;
@@ -2334,7 +2334,7 @@ export default function AdminDashboardPage() {
 
         
       `}
-      </style>
+            `}</style>
       </main>
     );
   }
