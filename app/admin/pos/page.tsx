@@ -8713,6 +8713,9 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
           const response = await fetch("/api/admin/owner-bill-push", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+            cache: "no-store",
+            keepalive: true,
+            credentials: "same-origin",
             body: JSON.stringify({
               action: "bill-created",
               sale: {
@@ -8734,7 +8737,17 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
           });
           const pushResult = await response.json();
           if (!response.ok || !pushResult.ok) {
-            console.info("Owner bill notification was not delivered:", pushResult?.error || response.status);
+            console.error("NCS_OWNER_BILL_PUSH_FAILED", {
+              invoiceNumber: saleSnapshot.invoiceNumber,
+              status: response.status,
+              error: pushResult?.error || "Push API returned an unsuccessful response",
+            });
+          } else {
+            console.info("NCS_OWNER_BILL_PUSH_RESULT", {
+              invoiceNumber: saleSnapshot.invoiceNumber,
+              sent: Number(pushResult.sent || 0),
+              failed: Number(pushResult.failed || 0),
+            });
           }
         } catch (pushError) {
           console.info("Owner bill notification failed; POS sale remains saved:", pushError);
