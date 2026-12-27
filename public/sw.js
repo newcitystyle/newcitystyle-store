@@ -1272,42 +1272,73 @@ self.addEventListener("message", (event) => {
 
 // NCS OWNER BILL ALERTS — additive only; keep the existing POS offline cache handlers intact.
 self.addEventListener("push", (event) => {
-  let payload = {};
-  try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
-  if (payload.kind !== "ncs_owner_bill") return;
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch (error) {
+      console.error("NCS_OWNER_PUSH_INVALID_PAYLOAD", error);
+    }
 
-  const items = Array.isArray(payload.items) ? payload.items : [];
-  const lines = items.slice(0, 5).map((item) =>
-    `${String(item.name || "Item").slice(0, 48)} × ${Number(item.quantity || 0)}`
-  );
-  const profit = payload.profit && typeof payload.profit === "object" ? payload.profit : null;
-  const profitLine = profit
-    ? `Tracked ${Number(profit.amount || 0) < 0 ? "LOSS" : "PROFIT"} ₹${Math.round(Math.abs(Number(profit.amount || 0))).toLocaleString("en-IN")}`
-    : "Profit: cost data not fully tracked";
-  const body = [
-    String(payload.customerName || "Walk-in Customer"),
-    `Bill ₹${Math.round(Number(payload.totalAmount || 0)).toLocaleString("en-IN")}`,
-    `Paid ₹${Math.round(Number(payload.paidAmount || 0)).toLocaleString("en-IN")} • Due ₹${Math.round(Number(payload.dueAmount || 0)).toLocaleString("en-IN")}`,
-    String(payload.paymentMethod || "").toUpperCase(),
-    profitLine,
-    ...lines,
-  ].filter(Boolean).join("  •  ");
+    if (payload.kind !== "ncs_owner_bill") return;
 
-  event.waitUntil(self.registration.showNotification(
-    String(payload.title || "NEW CITY STYLE • BILL CONFIRMED"),
-    {
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const itemLines = items.slice(0, 4).map((item) => {
+      const name = String(item?.name || "Item").slice(0, 36);
+      const quantity = Number(item?.quantity || 0);
+      return quantity > 0 ? `${name} × ${quantity}` : name;
+    });
+
+    const amount = (value) =>
+      `₹${Math.round(Number(value || 0)).toLocaleString("en-IN")}`;
+
+    const profit = payload.profit && typeof payload.profit === "object"
+      ? payload.profit
+      : null;
+    const profitLine = profit
+      ? `${Number(profit.amount || 0) < 0 ? "LOSS" : "PROFIT"} ${amount(Math.abs(Number(profit.amount || 0)))}`
+      : "Profit not available";
+
+    const details = [
+      payload.customerName || "Walk-in Customer",
+      `Bill ${amount(payload.totalAmount)}`,
+      `Paid ${amount(payload.paidAmount)} • Due ${amount(payload.dueAmount)}`,
+      payload.paymentMethod ? `Payment: ${String(payload.paymentMethod).toUpperCase()}` : "",
+      profitLine,
+      ...itemLines,
+    ].filter(Boolean);
+
+    const title = String(payload.title || "NEW CITY STYLE • BILL ALERT");
+    const body = details.join(" | ").slice(0, 500);
+    const options = {
       body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: `ncs-owner-bill-${String(payload.invoiceNumber || Date.now())}`,
-      renotify: true,
-      requireInteraction: true,
-      silent: false,
-      vibrate: [250, 120, 250, 120, 450],
-      timestamp: Date.now(),
       data: { url: String(payload.url || "/admin/dashboard") },
-    },
-  ));
+    };
+
+    try {
+      await self.registration.showNotification(title, options);
+      console.info("NCS_OWNER_PUSH_DISPLAYED", {
+        title,
+        invoiceNumber: String(payload.invoiceNumber || ""),
+      });
+    } catch (error) {
+      console.error("NCS_OWNER_PUSH_DISPLAY_FAILED", error);
+      try {
+        await self.registration.showNotification("NEW CITY STYLE • BILL ALERT", {
+          body: "A new bill alert was received. Open the dashboard for details.",
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          tag: `ncs-owner-bill-fallback-${Date.now()}`,
+          data: { url: "/admin/dashboard" },
+        });
+      } catch (fallbackError) {
+        console.error("NCS_OWNER_PUSH_FALLBACK_FAILED", fallbackError);
+      }
+    }
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
