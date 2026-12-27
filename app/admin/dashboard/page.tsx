@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import NcsAiBusinessAdvisor from "@/components/admin/NcsAiBusinessAdvisor";
+import NcsOwnerBillNotifications from "@/components/admin/NcsOwnerBillNotifications";
 
 type Product = {
   id: string | number;
@@ -2545,6 +2546,8 @@ export default function AdminDashboardPage() {
           <button type="button" className="ncsLogoutButton" onClick={handleLogout}>Sign out</button>
         </div>
       </header>
+
+      <NcsOwnerBillNotifications />
 
       <section className="ncsWelcomePanel ncsAiCommandCenter">
       <NcsAiBusinessAdvisor
