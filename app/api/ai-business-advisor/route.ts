@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ type Snapshot = {
   trackedBills: number;
 };
 
+const OWNER_EMAIL = "badri.nsv@gmail.com";
 const MODEL = process.env.CLOUDFLARE_AI_MODEL?.trim() || "@cf/meta/llama-3.1-8b-instruct-fast";
 
 function safeNumber(value: unknown) {
@@ -115,13 +117,35 @@ export async function POST(request: NextRequest) {
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
     if (!supabaseUrl || !anonKey) return NextResponse.json({ success: false, error: "Authentication service is not configured." }, { status: 500 });
 
-    const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
-      cache: "no-store",
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    if (!authResponse.ok) return NextResponse.json({ success: false, error: "Admin session expired. Please sign in again." }, { status: 401 });
+    const { data: authData, error: authError } = await authClient.auth.getUser(token);
+    if (authError || !authData.user) {
+      return NextResponse.json({ success: false, error: "Admin session expired. Please sign in again." }, { status: 401 });
+    }
+    if ((authData.user.email || "").trim().toLowerCase() !== OWNER_EMAIL) {
+      return NextResponse.json({ success: false, error: "This business advisor is restricted to the store owner." }, { status: 403 });
+    }
 
-    const body = await request.json() as { question?: string; snapshot?: unknown };
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (Number.isFinite(contentLength) && contentLength > 16_384) {
+      return NextResponse.json({ success: false, error: "Business question payload is too large." }, { status: 413 });
+    }
+
+    // Enforce the limit on the actual body too; Content-Length can be absent or untrusted.
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16_384) {
+      return NextResponse.json({ success: false, error: "Business question payload is too large." }, { status: 413 });
+    }
+
+    let body: { question?: string; snapshot?: unknown };
+    try {
+      body = JSON.parse(rawBody) as { question?: string; snapshot?: unknown };
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid business question request." }, { status: 400 });
+    }
+
     const question = String(body.question || "").trim();
     if (question.length < 2 || question.length > 500) return NextResponse.json({ success: false, error: "Question must be between 2 and 500 characters." }, { status: 400 });
 
