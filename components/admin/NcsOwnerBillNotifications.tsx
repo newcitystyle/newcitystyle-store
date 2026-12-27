@@ -88,6 +88,34 @@ export default function NcsOwnerBillNotifications() {
     }
   }
 
+  async function sendLocalDisplayTest() {
+    try {
+      setMessage("Testing this phone's local notification display…");
+      if (!("serviceWorker" in navigator) || !("Notification" in window)) {
+        throw new Error("This browser does not support service-worker notifications.");
+      }
+      if (Notification.permission !== "granted") {
+        throw new Error("Notification permission is not granted for this site.");
+      }
+      const registration = await navigator.serviceWorker.ready;
+      await registration.showNotification("NEW CITY STYLE • LOCAL TEST", {
+        body: "Local display test only. Remote push service was not used. No bill was created.",
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        tag: "ncs-owner-local-display-test",
+        renotify: true,
+        requireInteraction: true,
+        silent: false,
+        vibrate: [250, 120, 250],
+        timestamp: Date.now(),
+        data: { url: "/admin/dashboard?owner-local-test=1" },
+      });
+      setMessage("LOCAL DISPLAY TEST requested from this phone's service worker. If it appears, local notification display works; remote push reception remains a separate test.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Local notification display test failed.");
+    }
+  }
+
   async function sendTestAlert() {
     try {
       setTestSending(true);
@@ -128,6 +156,7 @@ export default function NcsOwnerBillNotifications() {
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         {status !== "enabled" && <button type="button" onClick={enable} disabled={status === "checking"} style={{ border: 0, borderRadius: 12, padding: "12px 17px", color: "#09204d", background: "linear-gradient(100deg,#f4df9a,#d4af37)", fontWeight: 950, letterSpacing: ".5px", cursor: "pointer", boxShadow: "0 8px 22px rgba(212,175,55,.2)" }}>ENABLE PHONE ALERTS</button>}
         {status === "enabled" && <button type="button" onClick={() => void sendTestAlert()} disabled={testSending} style={{ border: "1px solid rgba(212,175,55,.65)", borderRadius: 12, padding: "11px 14px", color: "#f4df9a", background: "rgba(212,175,55,.12)", fontWeight: 850, cursor: testSending ? "wait" : "pointer", opacity: testSending ? .65 : 1 }}>{testSending ? "SENDING TEST…" : "TEST PHONE ALERT"}</button>}
+        {status === "enabled" && <button type="button" onClick={() => void sendLocalDisplayTest()} style={{ border: "1px solid rgba(255,255,255,.3)", borderRadius: 12, padding: "11px 14px", color: "#fff", background: "rgba(255,255,255,.08)", fontWeight: 800, cursor: "pointer" }}>LOCAL DISPLAY TEST</button>}
         {status === "enabled" && <span style={{ color: "#f4df9a", fontSize: 12, fontWeight: 800 }}>✓ {devices} owner device(s) connected</span>}
         <button type="button" onClick={() => void refresh()} style={{ border: "1px solid rgba(255,255,255,.25)", borderRadius: 12, padding: "11px 14px", color: "#fff", background: "rgba(255,255,255,.07)", fontWeight: 750, cursor: "pointer" }}>Refresh status</button>
       </div>
