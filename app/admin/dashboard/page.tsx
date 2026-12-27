@@ -2538,8 +2538,10 @@ export default function AdminDashboardPage() {
       <section className="ncsWelcomePanel ncsAiCommandCenter">
       <NcsAiBusinessAdvisor
         snapshot={{
-          todaySales: business.todaySales,
-          monthSales: business.monthSales,
+          // Feed the advisor the same invoice-deduplicated POS + archive net-sales
+          // totals shown in Business Growth & Comparisons.
+          todaySales: todayComparisonSales,
+          monthSales: monthComparisonSales,
           todayProfit: todayOwnerProfit.actualProfit,
           margin: todayOwnerProfit.margin,
           grossProfit30d,
