@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
         const payload = await aiResponse.json() as { success?: boolean; result?: { response?: string }; errors?: Array<{ message?: string }> };
         const generated = payload.result?.response?.trim();
         const asksDailyPlan = /daily business strategy|today.s business action plan|రోజువారీ వ్యాపార ప్రణాళిక|ఈరోజు వ్యాపార ప్రణాళిక/.test(question.toLowerCase());
-        const numberedActions = generated?.match(/(?:^|\\n)\\s*[1-5][.)]\\s+/g)?.length || 0;
+        const numberedActions = generated?.match(/(?:^|\n)\s*[1-5][.)]\s+/g)?.length || 0;
         const dailyPlanIsComplete = !asksDailyPlan || numberedActions >= 5;
         if (aiResponse.ok && payload.success === true && generated && dailyPlanIsComplete) {
           answer = generated;
