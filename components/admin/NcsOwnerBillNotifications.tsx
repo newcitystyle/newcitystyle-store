@@ -103,7 +103,6 @@ export default function NcsOwnerBillNotifications() {
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         tag: "ncs-owner-local-display-test",
-        renotify: true,
         requireInteraction: true,
         silent: false,
         vibrate: [250, 120, 250],
