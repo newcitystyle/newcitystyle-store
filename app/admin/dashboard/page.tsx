@@ -1899,9 +1899,16 @@ export default function AdminDashboardPage() {
     { day: 0, amount: 0 },
   );
   const threeMonthSeries = [
-    { ...threeMonthSales[0], color: "#2563EB", glow: "rgba(37,99,235,.32)", name: "This month" },
-    { ...threeMonthSales[1], color: "#D4AF37", glow: "rgba(212,175,55,.28)", name: "Last month" },
-    { ...threeMonthSales[2], color: "#10B981", glow: "rgba(16,185,129,.25)", name: "2 months ago" },
+    { ...threeMonthSales[0], color: "#2563EB", glow: "rgba(37,99,235,.32)", name: "This month", needsVerification: false },
+    {
+      ...threeMonthSales[1],
+      color: "#D4AF37",
+      glow: "rgba(212,175,55,.28)",
+      name: "Last month",
+      // November 2026 sales remain incomplete until invoice-level reconciliation is finished.
+      needsVerification: threeMonthSales[1].key === "2026-11",
+    },
+    { ...threeMonthSales[2], color: "#10B981", glow: "rgba(16,185,129,.25)", name: "2 months ago", needsVerification: false },
   ];
   const threeMonthHighlights = threeMonthSeries.map((month) => {
     const eligible = month.key === threeMonthSales[0].key ? month.points.slice(0, todayStart.getDate()) : month.points;
@@ -2565,8 +2572,8 @@ export default function AdminDashboardPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, marginTop: 17 }}>
           {threeMonthSeries.map((month, index) => <div key={month.key} style={{ minWidth: 0, padding: "12px 14px", border: "1px solid #e1e9f4", borderRadius: 14, background: "rgba(255,255,255,.88)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#64748b", fontSize: 10, fontWeight: 850 }}><i style={{ width: 9, height: 9, flex: "0 0 auto", borderRadius: 10, background: month.color, boxShadow: "0 0 0 4px " + month.glow }} />{month.label}</div>
-            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{formatCurrency(month.total)}</strong>
-            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>Best day: {threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—"}</span>
+            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{month.needsVerification ? "Under verification" : formatCurrency(month.total)}</strong>
+            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>{month.needsVerification ? "November invoice reconciliation pending" : "Best day: " + (threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—")}</span>
           </div>)}
         </div>
         <div style={{ marginTop: 16, padding: "14px 10px 8px", border: "1px solid #e3eaf4", borderRadius: 17, background: "linear-gradient(180deg,#fbfdff,#ffffff)", minWidth: 0 }}>
@@ -2581,6 +2588,7 @@ export default function AdminDashboardPage() {
             {[0,1,2,3,4].map((tick) => { const y = 28 + tick * 62; const value = threeMonthMax * (4 - tick) / 4; return <g key={tick}><line x1="66" x2="970" y1={y} y2={y} stroke="#e8eef6" strokeDasharray="4 7" /><text x="56" y={y+4} textAnchor="end" fill="#8491a5" fontSize="11">{value >= 1000 ? "₹" + (value/1000).toFixed(0) + "k" : "₹" + Math.round(value)}</text></g>; })}
             {[1,5,10,15,20,25,31].map((day) => <g key={day}><line x1={74+((day-1)/30)*880} x2={74+((day-1)/30)*880} y1="28" y2="276" stroke="#f0f3f8" strokeDasharray="2 8" /><text x={74+((day-1)/30)*880} y="302" textAnchor="middle" fill="#8491a5" fontSize="11">{day}</text></g>)}
             {threeMonthSeries.map((month,index) => {
+              if (month.needsVerification) return <g key={month.key} />;
               const coords = month.points.map(point => ({ x: 74 + ((point.day-1)/30)*880, y: 276 - (Math.max(0,point.amount)/threeMonthMax)*248 }));
               let path = "";
               if (coords.length) {
