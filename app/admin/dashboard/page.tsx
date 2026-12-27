@@ -11076,6 +11076,7 @@ function EmptyState({
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{padding:11px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{gap:6px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:9px 7px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{font-size:8px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{grid-template-columns:64px minmax(0,1fr)}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{height:205px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{font-size:9px}}
 
         
+      `}</style>
     </div>
   );
 }
