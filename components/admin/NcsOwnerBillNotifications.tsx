@@ -15,6 +15,7 @@ export default function NcsOwnerBillNotifications() {
   const [status, setStatus] = useState<Status>("checking");
   const [message, setMessage] = useState("Checking this phone's notification connection…");
   const [devices, setDevices] = useState(0);
+  const [testSending, setTestSending] = useState(false);
   const publicKey = process.env.NEXT_PUBLIC_NCS_VAPID_PUBLIC_KEY?.trim() || "";
 
   const refresh = useCallback(async () => {
@@ -87,6 +88,33 @@ export default function NcsOwnerBillNotifications() {
     }
   }
 
+  async function sendTestAlert() {
+    try {
+      setTestSending(true);
+      setMessage("Sending a no-bill test notification to this phone…");
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Owner session expired. Sign in again.");
+      const response = await fetch("/api/admin/owner-bill-push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "test-push" }),
+        cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Test notification failed.");
+      if (Number(result.sent || 0) > 0) {
+        setMessage("Test push accepted by the push service. Check your Vivo notification tray. No bill was created.");
+      } else {
+        setMessage(result.reason || "No active phone subscription was found.");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to send test notification.");
+    } finally {
+      setTestSending(false);
+    }
+  }
+
   return (
     <section aria-label="Owner bill notifications" style={{ position: "relative", overflow: "hidden", margin: "0 0 18px", padding: "20px clamp(16px,2vw,24px)", borderRadius: 22, border: "1px solid rgba(212,175,55,.55)", color: "#fff", background: "radial-gradient(circle at 92% 0%,rgba(212,175,55,.24),transparent 34%),linear-gradient(135deg,#061a43 0%,#0a2e73 58%,#10214b 100%)", boxShadow: "0 18px 42px rgba(10,46,115,.22)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
@@ -99,6 +127,7 @@ export default function NcsOwnerBillNotifications() {
       <p style={{ margin: "13px 0 15px", maxWidth: 760, color: "rgba(255,255,255,.78)", fontSize: 13, lineHeight: 1.65 }}>{message}</p>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         {status !== "enabled" && <button type="button" onClick={enable} disabled={status === "checking"} style={{ border: 0, borderRadius: 12, padding: "12px 17px", color: "#09204d", background: "linear-gradient(100deg,#f4df9a,#d4af37)", fontWeight: 950, letterSpacing: ".5px", cursor: "pointer", boxShadow: "0 8px 22px rgba(212,175,55,.2)" }}>ENABLE PHONE ALERTS</button>}
+        {status === "enabled" && <button type="button" onClick={() => void sendTestAlert()} disabled={testSending} style={{ border: "1px solid rgba(212,175,55,.65)", borderRadius: 12, padding: "11px 14px", color: "#f4df9a", background: "rgba(212,175,55,.12)", fontWeight: 850, cursor: testSending ? "wait" : "pointer", opacity: testSending ? .65 : 1 }}>{testSending ? "SENDING TEST…" : "TEST PHONE ALERT"}</button>}
         {status === "enabled" && <span style={{ color: "#f4df9a", fontSize: 12, fontWeight: 800 }}>✓ {devices} owner device(s) connected</span>}
         <button type="button" onClick={() => void refresh()} style={{ border: "1px solid rgba(255,255,255,.25)", borderRadius: 12, padding: "11px 14px", color: "#fff", background: "rgba(255,255,255,.07)", fontWeight: 750, cursor: "pointer" }}>Refresh status</button>
       </div>
