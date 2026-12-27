@@ -103,9 +103,6 @@ export default function NcsOwnerBillNotifications() {
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         tag: "ncs-owner-local-display-test",
-        requireInteraction: true,
-        silent: false,
-        timestamp: Date.now(),
         data: { url: "/admin/dashboard?owner-local-test=1" },
       });
       setMessage("LOCAL DISPLAY TEST requested from this phone's service worker. If it appears, local notification display works; remote push reception remains a separate test.");
