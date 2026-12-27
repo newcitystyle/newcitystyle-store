@@ -1990,10 +1990,21 @@ export default function AdminDashboardPage() {
   const yesterdayComparisonSales = getNetSalesForPeriod(comparisonYesterdayStart, comparisonYesterdayEnd);
   const monthComparisonSales = getNetSalesForPeriod(monthStart, comparisonNow);
   const previousMonthComparisonSales = getNetSalesForPeriod(comparisonPreviousMonthStart, comparisonPreviousMonthEnd);
-  const percentChange = (current: number, previous: number) => previous > 0 ? ((current - previous) / previous) * 100 : null;
+
+  // November 2026 historical sales are known to be incomplete pending reconciliation.
+  // Never publish a misleading same-period amount or growth percentage for that month.
+  // This is display-only protection; it does not alter any financial records.
+  const previousMonthNeedsVerification =
+    comparisonPreviousMonthStart.getFullYear() === 2026 &&
+    comparisonPreviousMonthStart.getMonth() === 10;
+  const verifiedPreviousMonthComparisonSales = previousMonthNeedsVerification
+    ? null
+    : previousMonthComparisonSales;
+  const percentChange = (current: number, previous: number | null) =>
+    previous !== null && previous > 0 ? ((current - previous) / previous) * 100 : null;
   const todaySalesChange = percentChange(todayComparisonSales, yesterdayComparisonSales);
-  const monthSalesChange = percentChange(monthComparisonSales, previousMonthComparisonSales);
-  const comparisonMax = Math.max(1, todayComparisonSales, yesterdayComparisonSales, monthComparisonSales, previousMonthComparisonSales);
+  const monthSalesChange = percentChange(monthComparisonSales, verifiedPreviousMonthComparisonSales);
+  const comparisonMax = Math.max(1, todayComparisonSales, yesterdayComparisonSales, monthComparisonSales, verifiedPreviousMonthComparisonSales ?? 0);
 
   const recentOrders = orders.slice(0, 5);
 
@@ -2606,21 +2617,21 @@ export default function AdminDashboardPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
           {[
             { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
-            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthComparisonSales, change: monthSalesChange, previousLabel: "Previous month same period" },
+            { title: "MONTH TO DATE", current: monthComparisonSales, previous: verifiedPreviousMonthComparisonSales, change: monthSalesChange, previousLabel: previousMonthNeedsVerification ? "November historical data" : "Previous month same period" },
           ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {formatCurrency(item.previous)}</div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {item.previous === null ? "Under verification" : formatCurrency(item.previous)}</div>
             <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
           </div>)}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
           {[
             { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
-            { title: "Previous Month vs This Month", left: "Previous month", right: "This month", a: previousMonthComparisonSales, b: monthComparisonSales },
+            { title: "Previous Month vs This Month", left: previousMonthNeedsVerification ? "November • verifying" : "Previous month", right: "This month", a: verifiedPreviousMonthComparisonSales, b: monthComparisonSales },
           ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
             <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
               {[{ label: chart.left, value: chart.a, color: "#9aa8c7" }, { label: chart.right, value: chart.b, color: "#6D4DFF" }].map((bar) => <div key={bar.label} style={{ display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", height: "100%", gap: 5 }}>
-                <b style={{ fontSize: 11, color: "#334155" }}>{formatCurrency(bar.value)}</b><div title={bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
+                <b style={{ fontSize: 11, color: "#334155" }}>{bar.value === null ? "Under verification" : formatCurrency(bar.value)}</b><div title={bar.value === null ? bar.label + ": under verification" : bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: bar.value === null ? "0%" : Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: bar.value === null ? 0 : 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
               </div>)}
             </div>
           </div>)}
@@ -2635,7 +2646,7 @@ export default function AdminDashboardPage() {
               { label: "AVERAGE NET SALES / DAY", value: formatCurrency(currentMonthAveragePerDay), note: "Current month elapsed days" },
               { label: "BEST SALES DAY", value: bestSalesDay.day ? formatCurrency(bestSalesDay.amount) : "—", note: bestSalesDay.day ? "Day " + bestSalesDay.day + " of this month" : "No recorded sales yet" },
               { label: "ACTIVE SALES DAYS", value: String(currentMonthActiveDays), note: "Days with positive net sales" },
-              { label: "MONTH-TO-DATE CHANGE", value: monthSalesChange === null ? "—" : (monthSalesChange >= 0 ? "+" : "−") + Math.abs(monthSalesChange).toFixed(1) + "%", note: "Vs same elapsed period last month" },
+              { label: "MONTH-TO-DATE CHANGE", value: previousMonthNeedsVerification ? "Pending" : monthSalesChange === null ? "—" : (monthSalesChange >= 0 ? "+" : "−") + Math.abs(monthSalesChange).toFixed(1) + "%", note: previousMonthNeedsVerification ? "November sales data is under verification" : "Vs same elapsed period last month" },
             ].map((item) => <div key={item.label} style={{ padding: "12px 13px", borderRadius: 12, border: "1px solid #e4eaf4", background: "#fff", minWidth: 0 }}>
               <span style={{ display: "block", color: "#718096", fontSize: 9, fontWeight: 900, letterSpacing: .6 }}>{item.label}</span>
               <strong style={{ display: "block", marginTop: 7, color: "#102d60", fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{item.value}</strong>
