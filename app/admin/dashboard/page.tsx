@@ -825,8 +825,6 @@ export default function AdminDashboardPage() {
           ordersResult,
           visitsResult,
           posSalesResult,
-          v60SalesResult,
-          dashboardArchiveResult,
           expensesResult,
           creditResult,
           suppliersResult,
@@ -868,12 +866,6 @@ export default function AdminDashboardPage() {
             .eq("is_deleted", false)
             .order("created_at", { ascending: false })
             .limit(5000),
-
-          // Read-only V60 bills missing from the legacy POS table; never write or reconcile bills here.
-          supabase.rpc("ncs_v91_list_v60"),
-
-          // Read-only historical desktop archive + unmatched sync inbox rows for sales trend only.
-          supabase.rpc("ncs_dashboard_three_month_archive_v1"),
 
           supabase
             .from("expenses")
@@ -929,6 +921,31 @@ export default function AdminDashboardPage() {
             .limit(5000),
         ]);
 
+        // Read historical V60 + desktop archive rows through the owner-verified,
+        // read-only server endpoint. Do not call privileged archive RPCs in the browser.
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        if (!accessToken) throw new Error("Owner session expired. Please sign in again.");
+        const archiveResponse = await fetch("/api/admin/dashboard-sales-archive", {
+          method: "GET",
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        const archivePayload = await archiveResponse.json();
+        if (!archiveResponse.ok || archivePayload?.ok !== true) {
+          throw new Error(
+            typeof archivePayload?.error === "string"
+              ? archivePayload.error
+              : "Unable to load historical sales archive.",
+          );
+        }
+        const liveV60Rows = Array.isArray(archivePayload.v60Rows)
+          ? (archivePayload.v60Rows as V60SalesRow[])
+          : [];
+        const historicalArchiveRows = Array.isArray(archivePayload.archiveRows)
+          ? (archivePayload.archiveRows as V60SalesRow[])
+          : [];
+
         if (productsResult.error) throw productsResult.error;
         if (ordersResult.error) throw ordersResult.error;
         if (posSalesResult.error) throw posSalesResult.error;
@@ -971,12 +988,6 @@ export default function AdminDashboardPage() {
         );
         setOrders((ordersResult.data || []) as Order[]);
         setPosSales((posSalesResult.data || []) as PosSale[]);
-        const liveV60Rows = v60SalesResult.error
-          ? []
-          : ((Array.isArray(v60SalesResult.data) ? v60SalesResult.data : []) as V60SalesRow[]);
-        const historicalArchiveRows = dashboardArchiveResult.error
-          ? []
-          : ((Array.isArray(dashboardArchiveResult.data) ? dashboardArchiveResult.data : []) as V60SalesRow[]);
         setV60Sales([...liveV60Rows, ...historicalArchiveRows]);
         setExpenses((expensesResult.data || []) as Expense[]);
         setCreditAccounts(creditLedger.accounts);
