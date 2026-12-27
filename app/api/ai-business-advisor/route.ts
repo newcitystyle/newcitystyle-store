@@ -74,9 +74,12 @@ function smartFallback(question: string, s: Snapshot) {
     if (s.receivables > 0) priorities.push({ score: 2, text: `కస్టమర్ బాకీలు: ${money(s.receivables)} రావాల్సి ఉంది. పాత బాకీల జాబితా చూసి, మర్యాదపూర్వకంగా చెల్లింపు తేదీ నిర్ధారించండి.` });
     if (s.pendingOrders > 0) priorities.push({ score: 3, text: `ఆన్‌లైన్ ఆర్డర్లు: ${s.pendingOrders} పెండింగ్‌లో ఉన్నాయి. చెల్లింపు, స్టాక్, డెలివరీ వివరాలు పరిశీలించండి.` });
     if (s.payables > 0) priorities.push({ score: 4, text: `సప్లయర్ బాకీలు: ${money(s.payables)} చెల్లించాల్సి ఉంది. గడువు తేదీలు, నగదు లభ్యతను పరిశీలించండి.` });
-    if (s.monthExpenses > s.monthSales && s.monthSales > 0) priorities.push({ score: 5, text: "ఖర్చుల తనిఖీ: ఈ నెల నమోదైన ఖర్చులు అమ్మకాల కంటే ఎక్కువగా ఉన్నాయి. ఖర్చుల వర్గాలను పరిశీలించండి." });
-    if (!priorities.length) priorities.push({ score: 6, text: "ఈ స్నాప్‌షాట్‌లో అత్యవసర హెచ్చరిక కనిపించడం లేదు. ఈరోజు వేగంగా అమ్ముడయ్యే ఉత్పత్తుల ప్రదర్శన, కస్టమర్ సేవ, బిల్లుల ఖచ్చితత్వంపై దృష్టి పెట్టండి." });
-    priorities.sort((a, b) => a.score - b.score).slice(0, 3).forEach((item, index) => lines.push(`${index + 1}. ${item.text}`));
+    if (s.monthExpenses > s.monthSales && s.monthSales > 0) priorities.push({ score: 5, text: "ఖర్చుల తనిఖీ: ఈ నెల నమోదైన ఖర్చులు అమ్మకాల కంటే ఎక్కువగా ఉన్నాయి. ఖర్చుల వర్గాలు, తప్పు లేదా డూప్లికేట్ నమోదులు ఉన్నాయేమో రికార్డులతో తనిఖీ చేయండి." });
+    if (s.grossProfit30d > 0 && s.profitMargin30d < 20) priorities.push({ score: 6, text: `లాభ మార్జిన్: గత 30 రోజుల నమోదైన స్థూల లాభ మార్జిన్ ${s.profitMargin30d.toFixed(1)}%. ఎక్కువగా అమ్ముడయ్యే వస్తువుల కొనుగోలు ధర, డిస్కౌంట్ వివరాలను పరిశీలించండి; ధరలను వెంటనే మార్చవద్దు.` });
+    if (s.trackedBills > 0) priorities.push({ score: 7, text: `బిల్లుల ధృవీకరణ: డాష్‌బోర్డ్‌లో ${s.trackedBills} బిల్లులు మాత్రమే ట్రాక్ అవుతున్నాయి. ఈరోజు బిల్లుల సంఖ్యను POS/సేల్స్ హిస్టరీతో సరిపోల్చండి.` });
+    priorities.push({ score: 8, text: "అమ్మకాల చర్య: గత 7 రోజుల అమ్మకాల జాబితాలో టాప్ ఉత్పత్తులను గుర్తించి, వాటి సైజులు/రంగులు అందుబాటులో ఉన్నాయో తనిఖీ చేసి ప్రదర్శనలో ముందుకు తీసుకురండి." });
+    priorities.push({ score: 9, text: "కస్టమర్ చర్య: ఈరోజు వచ్చిన కస్టమర్ల ప్రశ్నలు, కొనుగోలు చేయకుండా వెళ్లిన వారి కారణాలను సిబ్బందితో నమోదు చేసి రేపటి ప్రదర్శన/సేవ మెరుగుపరచండి." });
+    priorities.sort((a, b) => a.score - b.score).slice(0, 5).forEach((item, index) => lines.push(`${index + 1}. ${item.text}`));
     lines.push("రోజు ముగింపులో అమ్మకాలు, నమోదైన లాభం, వసూళ్లను మళ్లీ సమీక్షించండి. ఇవి సూచనలు మాత్రమే; ఏ లావాదేవీని ఆటోమేటిక్‌గా మార్చవు.");
   }
   if (asksSales) {
@@ -173,7 +176,10 @@ export async function POST(request: NextRequest) {
         });
         const payload = await aiResponse.json() as { success?: boolean; result?: { response?: string }; errors?: Array<{ message?: string }> };
         const generated = payload.result?.response?.trim();
-        if (aiResponse.ok && payload.success === true && generated) {
+        const asksDailyPlan = /daily business strategy|today.s business action plan|రోజువారీ వ్యాపార ప్రణాళిక|ఈరోజు వ్యాపార ప్రణాళిక/.test(question.toLowerCase());
+        const numberedActions = generated?.match(/(?:^|\\n)\\s*[1-5][.)]\\s+/g)?.length || 0;
+        const dailyPlanIsComplete = !asksDailyPlan || numberedActions >= 5;
+        if (aiResponse.ok && payload.success === true && generated && dailyPlanIsComplete) {
           answer = generated;
           mode = "ai";
         }
