@@ -1940,13 +1940,43 @@ export default function AdminDashboardPage() {
   comparisonPreviousMonthEnd.setDate(Math.min(comparisonNow.getDate(), new Date(comparisonPreviousMonthStart.getFullYear(), comparisonPreviousMonthStart.getMonth() + 1, 0).getDate()));
   comparisonPreviousMonthEnd.setHours(comparisonNow.getHours(), comparisonNow.getMinutes(), comparisonNow.getSeconds(), comparisonNow.getMilliseconds());
 
+  // Use the same invoice-deduplicated V60/archive rows as the three-month chart.
+  // This prevents the comparison card from showing only legacy pos_sales rows
+  // when historical desktop bills are present in the read-only archive.
+  const comparisonPosInvoiceKeys = new Set(
+    successfulPosSales
+      .map((sale) => (sale.invoice_number || "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const comparisonSupplementalByInvoice = new Map<string, V60SalesRow>();
+  const comparisonSourcePriority = (source?: string | null) =>
+    source === "V60_CLOUD_UNRECONCILED" ? 1
+      : source === "DESKTOP_SYNC_INBOX" ? 2
+      : source === "V68_BILLING_ARCHIVE" ? 3 : 4;
+  for (const sale of v60Sales) {
+    if (sale.is_deleted || !sale.created_at) continue;
+    const invoice = (sale.invoice_number || "").trim().toLowerCase();
+    if (!invoice || comparisonPosInvoiceKeys.has(invoice)) continue;
+    const existing = comparisonSupplementalByInvoice.get(invoice);
+    if (!existing || comparisonSourcePriority(sale.source) < comparisonSourcePriority(existing.source)) {
+      comparisonSupplementalByInvoice.set(invoice, sale);
+    }
+  }
+  const comparisonSupplementalSales = Array.from(comparisonSupplementalByInvoice.values());
+
   const getNetSalesForPeriod = (from: Date, until: Date) => {
     const inPeriod = (value?: string | null) => {
       if (!value) return false;
       const date = new Date(value);
       return !Number.isNaN(date.getTime()) && date >= from && date < until;
     };
-    const sales = successfulPosSales.filter((sale) => inPeriod(sale.created_at)).reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+    const posSalesTotal = successfulPosSales
+      .filter((sale) => inPeriod(sale.created_at))
+      .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
+    const archivedSalesTotal = comparisonSupplementalSales
+      .filter((sale) => inPeriod(sale.created_at))
+      .reduce((sum, sale) => sum + Math.max(0, toNumber(sale.total_amount)), 0);
+    const sales = posSalesTotal + archivedSalesTotal;
     const refunds = posRefunds.filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed").filter((row) => inPeriod(row.refunded_at || row.created_at)).reduce((sum, row) => sum + Math.max(0, toNumber(row.amount)), 0);
     const exchanges = exchangeSettlements.filter((row) => (row.settlement_status || "completed").trim().toLowerCase() !== "cancelled").filter((row) => inPeriod(row.created_at)).reduce((sum, row) => {
       const amount = Math.max(0, toNumber(row.difference_amount));
