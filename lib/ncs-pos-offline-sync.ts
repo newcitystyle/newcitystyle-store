@@ -405,6 +405,49 @@ async function sendOfflineInvoiceWhatsApp(
   }
 }
 
+async function sendSyncedOfflineOwnerBillPush(
+  sale: OfflinePendingSale,
+  cloudSaleId: string | null,
+  invoiceNumber: string,
+  cloudResult: CompleteSaleResult,
+) {
+  try {
+    if (!cloudSaleId) return;
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    const total = toNumber(cloudResult.total_amount, sale.finalPayable);
+    const response = await fetch("/api/admin/owner-bill-push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        action: "bill-created",
+        sale: {
+          saleId: cloudSaleId,
+          invoiceNumber,
+          customerName: sale.customerName,
+          totalAmount: total,
+          paidAmount: toNumber(cloudResult.paid_amount, sale.paidAmount),
+          dueAmount: toNumber(cloudResult.due_amount, sale.dueAmount),
+          paymentMethod: sale.paymentMethod,
+          items: sale.items.slice(0, 12).map((item) => ({
+            name: item.name, quantity: item.quantity, price: item.price,
+            size: item.size, color: item.color,
+          })),
+          profit: null,
+          body: `${sale.customerName || "Walk-in Customer"} • ${invoiceNumber} • ₹${Math.round(total).toLocaleString("en-IN")} • OFFLINE SYNCED`,
+        },
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      console.info("Synced offline bill owner push was not delivered:", result?.error || response.status);
+    }
+  } catch (error) {
+    console.info("Synced offline bill owner push failed; sale remains synced:", error);
+  }
+}
+
 async function syncOneOfflineSale(
   sale: OfflinePendingSale,
 ): Promise<OfflineSaleSyncItemResult> {
@@ -486,6 +529,14 @@ async function syncOneOfflineSale(
       sale.id,
       cloudSaleId,
       cloudInvoiceNumber,
+    );
+
+    // Notify the owner only after the cloud sale is confirmed and marked synced.
+    await sendSyncedOfflineOwnerBillPush(
+      sale,
+      cloudSaleId,
+      cloudInvoiceNumber,
+      result,
     );
 
     await applyRewardsAfterSync(
