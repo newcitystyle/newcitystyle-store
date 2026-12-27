@@ -77,14 +77,18 @@ export default function NcsAiBusinessAdvisor({ snapshot }: { snapshot: Snapshot 
         {[
           ["TODAY SALES", snapshot.todaySales],
           ["MONTH SALES", snapshot.monthSales],
+          ["TODAY GROSS PROFIT", snapshot.todayProfit],
           ["30D GROSS PROFIT", snapshot.grossProfit30d],
+          ["30D PROFIT MARGIN", snapshot.profitMargin30d, "percent"],
           ["CUSTOMER DUES", snapshot.receivables],
           ["SUPPLIER PAYABLE", snapshot.payables],
           ["LOW STOCK", snapshot.lowStockProducts],
-        ].map(([label, value]) => (
+          ["PENDING ORDERS", snapshot.pendingOrders],
+          ["TRACKED BILLS", snapshot.trackedBills],
+        ].map(([label, value, unit]) => (
           <div key={String(label)} style={{ padding: "12px", borderRadius: 13, background: "rgba(255,255,255,.09)", border: "1px solid rgba(255,255,255,.12)" }}>
             <small style={{ display: "block", color: "#c3d5f5", fontSize: 9, fontWeight: 850, letterSpacing: .7 }}>{label}</small>
-            <strong style={{ display: "block", marginTop: 5, fontSize: 17, color: "#fff" }}>{label === "LOW STOCK" ? value : `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}</strong>
+            <strong style={{ display: "block", marginTop: 5, fontSize: 17, color: "#fff" }}>{label === "LOW STOCK" || label === "PENDING ORDERS" || label === "TRACKED BILLS" ? Number(value).toLocaleString("en-IN") : unit === "percent" ? `${Number(value).toFixed(1)}%` : `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}</strong>
           </div>
         ))}
       </div>
@@ -99,6 +103,10 @@ export default function NcsAiBusinessAdvisor({ snapshot }: { snapshot: Snapshot 
       </form>
       {answer && <div style={{ position: "relative", marginTop: 14, padding: "16px 48px 16px 16px", borderRadius: 14, background: "rgba(255,255,255,.11)", border: "1px solid rgba(255,255,255,.16)", whiteSpace: "pre-wrap", color: "#fff", fontSize: 13, lineHeight: 1.75 }}><button type="button" onClick={() => { setAnswer(""); setMode("idle"); setError(""); }} aria-label="Close business insight" title="Close insight" style={{ position: "absolute", top: 10, right: 10, width: 30, height: 30, borderRadius: 9, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.12)", color: "#fff", fontSize: 18, cursor: "pointer" }}>×</button><strong style={{ display: "block", marginBottom: 7, color: "#f1d98b" }}>BUSINESS INSIGHT {mode === "ai" ? "• AI" : "• SMART ANALYSIS"}</strong>{answer}</div>}
       {error && <p role="alert" style={{ margin: "12px 0 0", color: "#ffe0e0", fontSize: 12 }}>{error}</p>}
+      <div style={{ marginTop: 13, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.12)", color: "#d5e4ff", fontSize: 10, lineHeight: 1.6 }}>
+        <strong style={{ color: "#f1d98b" }}>BUSINESS BRAIN SNAPSHOT</strong>
+        <span style={{ display: "block", marginTop: 3 }}>Uses the dashboard's currently loaded figures: sales, registered gross profit, margin, receivables, payables, low stock, pending orders and tracked bills. Missing or untracked records are not estimated.</span>
+      </div>
       <p style={{ margin: "12px 0 0", color: "#b8cbea", fontSize: 9 }}>Suggestions only. AI never changes bills, inventory, payments, or dues. Insights are based only on the available recorded data.</p>
     </section>
   );
