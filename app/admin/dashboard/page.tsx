@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import NcsAiBusinessAdvisor from "@/components/admin/NcsAiBusinessAdvisor";
+import NcsSalesForecastEngine from "@/components/admin/NcsSalesForecastEngine";
 
 type Product = {
   id: string | number;
@@ -2621,6 +2622,13 @@ export default function AdminDashboardPage() {
           <span>Silky smooth curves without daily dots. The lowest-sales month is highlighted in red.</span><span style={{ fontWeight: 850, color: "#102d60" }}>No bill, stock or dues changes</span>
         </div>
       </section>
+
+      <NcsSalesForecastEngine
+        points={threeMonthSales[0].points}
+        elapsedDays={todayStart.getDate()}
+        monthDays={new Date(todayStart.getFullYear(), todayStart.getMonth() + 1, 0).getDate()}
+        monthLabel={threeMonthSales[0].label}
+      />
 
       <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
         <div className="sectionHeader" style={{ marginBottom: 18 }}>
