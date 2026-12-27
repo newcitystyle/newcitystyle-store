@@ -129,10 +129,23 @@ export async function POST(request: NextRequest) {
     }
 
     const contentLength = Number(request.headers.get("content-length") || 0);
-    if (contentLength > 16_384) {
+    if (Number.isFinite(contentLength) && contentLength > 16_384) {
       return NextResponse.json({ success: false, error: "Business question payload is too large." }, { status: 413 });
     }
-    const body = await request.json() as { question?: string; snapshot?: unknown };
+
+    // Enforce the limit on the actual body too; Content-Length can be absent or untrusted.
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16_384) {
+      return NextResponse.json({ success: false, error: "Business question payload is too large." }, { status: 413 });
+    }
+
+    let body: { question?: string; snapshot?: unknown };
+    try {
+      body = JSON.parse(rawBody) as { question?: string; snapshot?: unknown };
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid business question request." }, { status: 400 });
+    }
+
     const question = String(body.question || "").trim();
     if (question.length < 2 || question.length > 500) return NextResponse.json({ success: false, error: "Question must be between 2 and 500 characters." }, { status: 400 });
 
