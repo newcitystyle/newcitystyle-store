@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import NcsAiBusinessAdvisor from "@/components/admin/NcsAiBusinessAdvisor";
 
 type Product = {
   id: string | number;
@@ -66,6 +67,15 @@ type WebsiteVisit = {
   metadata?: Record<string, unknown> | null;
 };
 
+type V60SalesRow = {
+  id: string;
+  invoice_number?: string | null;
+  total_amount?: number | string | null;
+  created_at?: string | null;
+  is_deleted?: boolean | null;
+  source?: string | null;
+};
+
 type PosSale = {
   id: string;
   invoice_number?: string | null;
@@ -78,15 +88,6 @@ type PosSale = {
   due_amount?: number | string | null;
   is_deleted?: boolean | null;
   created_at?: string | null;
-};
-
-type SalesArchiveRow = {
-  id: string;
-  invoice_number?: string | null;
-  total_amount?: number | string | null;
-  created_at?: string | null;
-  is_deleted?: boolean | null;
-  source?: string | null;
 };
 
 type Expense = {
@@ -569,7 +570,7 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [visits, setVisits] = useState<WebsiteVisit[]>([]);
   const [posSales, setPosSales] = useState<PosSale[]>([]);
-  const [salesArchiveRows, setSalesArchiveRows] = useState<SalesArchiveRow[]>([]);
+  const [v60Sales, setV60Sales] = useState<V60SalesRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [creditAccounts, setCreditAccounts] = useState<CreditAccount[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -582,6 +583,8 @@ export default function AdminDashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [liveNow, setLiveNow] = useState(() => new Date());
+  const [dataUpdatedAt, setDataUpdatedAt] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [visitorError, setVisitorError] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
@@ -794,9 +797,9 @@ export default function AdminDashboardPage() {
   }, []);
 
   const loadDashboard = useCallback(
-    async (showRefresh = false) => {
+    async (showRefresh = false, silent = false) => {
       if (showRefresh) setRefreshing(true);
-      else setLoading(true);
+      else if (!silent) setLoading(true);
 
       setErrorMessage("");
       setVisitorError("");
@@ -816,22 +819,6 @@ export default function AdminDashboardPage() {
 
         setAdminEmail(user.email || "");
 
-        if ((user.email || "").trim().toLowerCase() !== "badri.nsv@gmail.com") {
-          await supabase.auth.signOut({ scope: "local" });
-          router.replace("/admin/login");
-          return;
-        }
-
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession();
-
-        if (sessionError) throw sessionError;
-        if (!session?.access_token) {
-          throw new Error("Owner session expired. Please sign in again.");
-        }
-
         const [
           productsResult,
           variantsResult,
@@ -845,7 +832,6 @@ export default function AdminDashboardPage() {
           cashTransactionsResult,
           exchangeSettlementsResult,
           posRefundsResult,
-          salesArchiveResponse,
         ] = await Promise.all([
           supabase
             .from("products")
@@ -933,13 +919,32 @@ export default function AdminDashboardPage() {
             )
             .order("created_at", { ascending: false })
             .limit(5000),
-
-          fetch("/api/admin/dashboard-sales-archive", {
-            method: "GET",
-            headers: { Authorization: `Bearer ${session.access_token}` },
-            cache: "no-store",
-          }),
         ]);
+
+        // Read historical V60 + desktop archive rows through the owner-verified,
+        // read-only server endpoint. Do not call privileged archive RPCs in the browser.
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        if (!accessToken) throw new Error("Owner session expired. Please sign in again.");
+        const archiveResponse = await fetch("/api/admin/dashboard-sales-archive", {
+          method: "GET",
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        const archivePayload = await archiveResponse.json();
+        if (!archiveResponse.ok || archivePayload?.ok !== true) {
+          throw new Error(
+            typeof archivePayload?.error === "string"
+              ? archivePayload.error
+              : "Unable to load historical sales archive.",
+          );
+        }
+        const liveV60Rows = Array.isArray(archivePayload.v60Rows)
+          ? (archivePayload.v60Rows as V60SalesRow[])
+          : [];
+        const historicalArchiveRows = Array.isArray(archivePayload.archiveRows)
+          ? (archivePayload.archiveRows as V60SalesRow[])
+          : [];
 
         if (productsResult.error) throw productsResult.error;
         if (ordersResult.error) throw ordersResult.error;
@@ -975,22 +980,6 @@ export default function AdminDashboardPage() {
           );
         }
 
-        const salesArchiveData = await salesArchiveResponse.json();
-        if (!salesArchiveResponse.ok || !salesArchiveData?.ok) {
-          throw new Error(
-            typeof salesArchiveData?.error === "string"
-              ? salesArchiveData.error
-              : "Unable to load archived POS sales.",
-          );
-        }
-
-        const loadedArchiveRows = Array.isArray(salesArchiveData.archiveRows)
-          ? (salesArchiveData.archiveRows as SalesArchiveRow[])
-          : [];
-        const loadedV60Rows = Array.isArray(salesArchiveData.v60Rows)
-          ? (salesArchiveData.v60Rows as SalesArchiveRow[])
-          : [];
-
         setProducts((productsResult.data || []) as Product[]);
         setVariants(
           variantsResult.error
@@ -999,7 +988,7 @@ export default function AdminDashboardPage() {
         );
         setOrders((ordersResult.data || []) as Order[]);
         setPosSales((posSalesResult.data || []) as PosSale[]);
-        setSalesArchiveRows([...loadedV60Rows, ...loadedArchiveRows]);
+        setV60Sales([...liveV60Rows, ...historicalArchiveRows]);
         setExpenses((expensesResult.data || []) as Expense[]);
         setCreditAccounts(creditLedger.accounts);
         setSuppliers((suppliersResult.data || []) as Supplier[]);
@@ -1036,6 +1025,7 @@ export default function AdminDashboardPage() {
             (visitsResult.data || []) as WebsiteVisit[],
           );
         }
+        setDataUpdatedAt(new Date());
       } catch (error) {
         console.error("Admin dashboard load error:", error);
         setErrorMessage(
@@ -1044,7 +1034,7 @@ export default function AdminDashboardPage() {
             : "Unable to load dashboard data.",
         );
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
         setRefreshing(false);
       }
     },
@@ -1064,6 +1054,36 @@ export default function AdminDashboardPage() {
     loadProfitSummary,
     loadTodayOwnerProfit,
   ]);
+
+  useEffect(() => {
+    // Keep the clock local; do not create Supabase Realtime channels on the free tier.
+    const clock = window.setInterval(() => setLiveNow(new Date()), 1000);
+    let refreshTimer: number | undefined;
+    let lastRefreshAt = 0;
+    const requestRefresh = () => {
+      if (document.visibilityState !== "visible") return;
+      // A single dashboard refresh at most every five minutes.
+      const elapsed = Date.now() - lastRefreshAt;
+      if (elapsed < 300000) return;
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        lastRefreshAt = Date.now();
+        void loadDashboard(false, true);
+        void loadProfitSummary();
+        void loadTodayOwnerProfit();
+      }, 1000);
+    };
+    const fallbackSync = window.setInterval(requestRefresh, 300000);
+    const onVisible = () => requestRefresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(clock);
+      window.clearInterval(fallbackSync);
+      if (refreshTimer) window.clearTimeout(refreshTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [loadDashboard, loadProfitSummary, loadTodayOwnerProfit]);
 
   const todayStart = startOfLocalDay();
   const monthStart = startOfMonth();
@@ -1794,37 +1814,17 @@ export default function AdminDashboardPage() {
 
 
   const threeMonthSales = useMemo(() => {
-    const posInvoiceKeys = new Set(
-      successfulPosSales
-        .map((sale) => (sale.invoice_number || "").trim().toLowerCase())
-        .filter(Boolean),
-    );
-    const supplementalByInvoice = new Map<string, SalesArchiveRow>();
-    const sourcePriority = (source?: string | null) =>
-      source === "V60_CLOUD_UNRECONCILED"
-        ? 1
-        : source === "DESKTOP_SYNC_INBOX"
-          ? 2
-          : source === "V68_BILLING_ARCHIVE"
-            ? 3
-            : 4;
-
-    for (const row of salesArchiveRows) {
-      if (row.is_deleted || !row.created_at) continue;
-      const invoice = (row.invoice_number || "").trim().toLowerCase();
-      if (invoice && posInvoiceKeys.has(invoice)) continue;
-      const dedupeKey = invoice || `archive-id:${row.id}`;
-      const current = supplementalByInvoice.get(dedupeKey);
-      if (
-        !current ||
-        sourcePriority(row.source) < sourcePriority(current.source)
-      ) {
-        supplementalByInvoice.set(dedupeKey, row);
-      }
+    const posInvoiceKeys = new Set(successfulPosSales.map((sale) => (sale.invoice_number || "").trim().toLowerCase()).filter(Boolean));
+    const supplementalByInvoice = new Map<string, V60SalesRow>();
+    const sourcePriority = (source?: string | null) => source === "V60_CLOUD_UNRECONCILED" ? 1 : source === "DESKTOP_SYNC_INBOX" ? 2 : source === "V68_BILLING_ARCHIVE" ? 3 : 4;
+    for (const sale of v60Sales) {
+      if (sale.is_deleted || !sale.created_at) continue;
+      const invoice = (sale.invoice_number || "").trim().toLowerCase();
+      if (!invoice || posInvoiceKeys.has(invoice)) continue;
+      const current = supplementalByInvoice.get(invoice);
+      if (!current || sourcePriority(sale.source) < sourcePriority(current.source)) supplementalByInvoice.set(invoice, sale);
     }
-
     const supplementalSales = Array.from(supplementalByInvoice.values());
-
     return [0, 1, 2].map((monthOffset) => {
       const monthDate = new Date(
         todayStart.getFullYear(),
@@ -1844,15 +1844,12 @@ export default function AdminDashboardPage() {
             return !Number.isNaN(date.getTime()) && dateKey(date) === key;
           })
           .reduce((sum, sale) => sum + toNumber(sale.total_amount), 0);
-        const recoveredSales = supplementalSales
+        const supplementalSalesForDay = supplementalSales
           .filter((sale) => {
             const date = new Date(sale.created_at || "");
             return !Number.isNaN(date.getTime()) && dateKey(date) === key;
           })
-          .reduce(
-            (sum, sale) => sum + Math.max(0, toNumber(sale.total_amount)),
-            0,
-          );
+          .reduce((sum, sale) => sum + Math.max(0, toNumber(sale.total_amount)), 0);
         const refunds = posRefunds
           .filter((row) => (row.refund_status || "completed").trim().toLowerCase() === "completed")
           .filter((row) => {
@@ -1874,10 +1871,7 @@ export default function AdminDashboardPage() {
             const direction = (row.settlement_direction || "").trim().toLowerCase();
             return direction === "collect" ? sum + amount : direction === "refund" ? sum - amount : sum;
           }, 0);
-        return {
-          day: dayIndex + 1,
-          amount: sales + recoveredSales - refunds + exchanges,
-        };
+        return { day: dayIndex + 1, amount: sales + supplementalSalesForDay - refunds + exchanges };
       });
       return {
         key: dateKey(monthDate).slice(0, 7),
@@ -1887,17 +1881,33 @@ export default function AdminDashboardPage() {
         points,
       };
     });
-  }, [exchangeSettlements, posRefunds, salesArchiveRows, successfulPosSales, todayStart]);
+  }, [exchangeSettlements, posRefunds, successfulPosSales, todayStart, v60Sales]);
 
   const threeMonthMax = Math.max(
     1,
     ...threeMonthSales.flatMap((month) => month.points.map((point) => Math.max(0, point.amount))),
+  );
+  // Sales intelligence is derived from the dashboard's already-loaded POS rows.
+  // It performs no additional Supabase reads and excludes future days in the current month.
+  const currentMonthElapsedDays = threeMonthSales[0].points.slice(0, todayStart.getDate());
+  const currentMonthActiveDays = currentMonthElapsedDays.filter((point) => point.amount > 0).length;
+  const currentMonthAveragePerDay = currentMonthElapsedDays.length
+    ? threeMonthSales[0].total / currentMonthElapsedDays.length
+    : 0;
+  const bestSalesDay = currentMonthElapsedDays.reduce(
+    (best, point) => point.amount > best.amount ? point : best,
+    { day: 0, amount: 0 },
   );
   const threeMonthSeries = [
     { ...threeMonthSales[0], color: "#2563EB", glow: "rgba(37,99,235,.32)", name: "This month" },
     { ...threeMonthSales[1], color: "#D4AF37", glow: "rgba(212,175,55,.28)", name: "Last month" },
     { ...threeMonthSales[2], color: "#10B981", glow: "rgba(16,185,129,.25)", name: "2 months ago" },
   ];
+  const threeMonthHighlights = threeMonthSeries.map((month) => {
+    const eligible = month.key === threeMonthSales[0].key ? month.points.slice(0, todayStart.getDate()) : month.points;
+    const best = eligible.reduce((top, point) => point.amount > top.amount ? point : top, { day: 0, amount: 0 });
+    return { key: month.key, name: month.name, color: month.color, day: best.day, amount: best.amount };
+  });
   const threeMonthPath = (points: { day: number; amount: number }[]) => {
     const coords = points.map((point) => ({
       x: 34 + ((point.day - 1) / 30) * 900,
@@ -2081,6 +2091,188 @@ export default function AdminDashboardPage() {
     profitVariantIdentityRows,
     profitVariantRows,
   ]);
+
+  // Best-selling product intelligence from existing 30-day variant rows; no new database reads.
+  const bestSellingProducts = useMemo(() => {
+    const names = new Map(products.map((product) => [Number(product.id), getProductName(product)]));
+    const grouped = new Map<number, { productId: number; name: string; sold: number; revenue: number; cost: number }>();
+    profitVariantRows.forEach((row) => {
+      const productId = Number(row.product_id);
+      if (!Number.isFinite(productId)) return;
+      const sold = Math.max(0, toNumber(row.sold_30d));
+      const revenue = Math.max(0, toNumber(row.revenue_30d));
+      const cost = Math.max(0, toNumber(row.weighted_purchase_cost)) * sold;
+      const current = grouped.get(productId) || { productId, name: names.get(productId) || "Product", sold: 0, revenue: 0, cost: 0 };
+      current.sold += sold;
+      current.revenue += revenue;
+      current.cost += cost;
+      grouped.set(productId, current);
+    });
+    const ranked = Array.from(grouped.values()).filter((row) => row.sold > 0).sort((a, b) => b.sold - a.sold);
+    const totalUnits = ranked.reduce((sum, row) => sum + row.sold, 0);
+    const totalRevenue = ranked.reduce((sum, row) => sum + row.revenue, 0);
+    return {
+      top: ranked.slice(0, 5).map((row) => ({ ...row, share: totalUnits > 0 ? row.sold / totalUnits * 100 : 0, profit: row.revenue - row.cost })),
+      totalUnits,
+      totalRevenue,
+      trackedProducts: ranked.length,
+    };
+  }, [products, profitVariantRows]);
+
+  // Slow-moving stock watch: uses existing 30-day variant intelligence only.
+  const slowMovingStock = useMemo(() => {
+    const names = new Map(products.map((product) => [Number(product.id), getProductName(product)]));
+    const grouped = new Map<number, { productId: number; name: string; stock: number; sold: number; investment: number }>();
+    profitVariantRows.forEach((row) => {
+      const productId = Number(row.product_id);
+      if (!Number.isFinite(productId)) return;
+      const stock = Math.max(0, toNumber(row.current_stock));
+      const sold = Math.max(0, toNumber(row.sold_30d));
+      const cost = Math.max(0, toNumber(row.weighted_purchase_cost));
+      const current = grouped.get(productId) || { productId, name: names.get(productId) || "Product", stock: 0, sold: 0, investment: 0 };
+      current.stock += stock;
+      current.sold += sold;
+      current.investment += stock * cost;
+      grouped.set(productId, current);
+    });
+    return Array.from(grouped.values())
+      .filter((row) => row.stock > 0 && row.sold <= 2)
+      .sort((a, b) => b.investment - a.investment || b.stock - a.stock)
+      .slice(0, 6);
+  }, [products, profitVariantRows]);
+
+  // Smart Stock Prediction: derived only from the already-loaded 30-day variant intelligence.
+  // Estimates are advisory and never write to inventory.
+  const smartStockPredictions = useMemo(() => {
+    const productNames = new Map(products.map((product) => [Number(product.id), getProductName(product)]));
+    const variantNames = new Map(profitVariantIdentityRows.map((row) => [Number(row.id), row.variant_name || row.sku || "Variant"]));
+    return profitVariantRows
+      .map((row) => {
+        const stock = Math.max(0, toNumber(row.current_stock));
+        const sold30d = Math.max(0, toNumber(row.sold_30d));
+        const dailySales = sold30d / 30;
+        const daysCover = dailySales > 0 ? stock / dailySales : null;
+        const needed14d = Math.ceil(dailySales * 14);
+        const suggestedQty = Math.max(0, needed14d - stock);
+        const risk = stock <= 0 && sold30d > 0 ? "OUT OF STOCK" : daysCover !== null && daysCover <= 7 ? "URGENT" : daysCover !== null && daysCover <= 14 ? "REORDER SOON" : "";
+        return {
+          key: String(row.variant_id),
+          product: productNames.get(Number(row.product_id)) || "Product",
+          variant: variantNames.get(Number(row.variant_id)) || "Variant",
+          stock,
+          sold30d,
+          daysCover,
+          suggestedQty,
+          risk,
+        };
+      })
+      .filter((row) => row.risk)
+      .sort((a, b) => (a.daysCover ?? 0) - (b.daysCover ?? 0))
+      .slice(0, 8);
+  }, [products, profitVariantIdentityRows, profitVariantRows]);
+
+  // Customer Intelligence is calculated from POS rows already loaded by the dashboard.
+  // It adds no database reads and does not change customer accounts or dues.
+  const customerIntelligence = useMemo(() => {
+    const customers = new Map<string, { name: string; phone: string; bills: number; spend: number; lastPurchase: number }>();
+    successfulPosSales.forEach((sale) => {
+      const phone = String(sale.customer_phone || "").replace(/\\D/g, "");
+      const name = String(sale.customer_name || "").trim();
+      const key = phone || name.toLowerCase();
+      if (!key) return;
+      const current = customers.get(key) || { name: name || "Customer", phone, bills: 0, spend: 0, lastPurchase: 0 };
+      const stamp = sale.created_at ? new Date(sale.created_at).getTime() : 0;
+      current.bills += 1;
+      current.spend += Math.max(0, toNumber(sale.total_amount));
+      current.lastPurchase = Math.max(current.lastPurchase, Number.isFinite(stamp) ? stamp : 0);
+      if (!current.name && name) current.name = name;
+      customers.set(key, current);
+    });
+    const ranked = Array.from(customers.values()).sort((a, b) => b.spend - a.spend);
+    const repeat = ranked.filter((customer) => customer.bills >= 2).length;
+    const totalSpend = ranked.reduce((sum, customer) => sum + customer.spend, 0);
+    return {
+      total: ranked.length,
+      repeat,
+      repeatRate: ranked.length ? (repeat / ranked.length) * 100 : 0,
+      averageSpend: ranked.length ? totalSpend / ranked.length : 0,
+      top: ranked.slice(0, 6),
+    };
+  }, [successfulPosSales]);
+
+  // Customer retention signals derived from the existing customer intelligence aggregation.
+  const customerRetentionIntelligence = useMemo(() => {
+    const now = Date.now();
+    const recentCutoff = now - 30 * 24 * 60 * 60 * 1000;
+    const allCustomers = new Map<string, { name: string; phone: string; bills: number; spend: number; lastPurchase: number }>();
+    successfulPosSales.forEach((sale) => {
+      const phone = String(sale.customer_phone || "").replace(/\\D/g, "");
+      const name = String(sale.customer_name || "").trim();
+      const key = phone || name.toLowerCase();
+      if (!key) return;
+      const current = allCustomers.get(key) || { name: name || "Customer", phone, bills: 0, spend: 0, lastPurchase: 0 };
+      const stamp = sale.created_at ? new Date(sale.created_at).getTime() : 0;
+      current.bills += 1;
+      current.spend += Math.max(0, toNumber(sale.total_amount));
+      current.lastPurchase = Math.max(current.lastPurchase, Number.isFinite(stamp) ? stamp : 0);
+      allCustomers.set(key, current);
+    });
+    const rows = Array.from(allCustomers.values());
+    const recentlyActive = rows.filter((row) => row.lastPurchase >= recentCutoff);
+    const dormant = rows.filter((row) => row.lastPurchase > 0 && row.lastPurchase < recentCutoff).sort((a, b) => b.spend - a.spend);
+    return {
+      recentCount: recentlyActive.length,
+      repeatCount: rows.filter((row) => row.bills >= 2).length,
+      oneTimeCount: rows.filter((row) => row.bills === 1).length,
+      dormantCount: dormant.length,
+      reactivation: dormant.slice(0, 5),
+      total: rows.length,
+    };
+  }, [successfulPosSales]);
+
+  // Sales Growth Intelligence: weekday patterns from POS rows already loaded in memory.
+  // No extra Supabase reads; recommendations are advisory and do not create promotions.
+  const salesGrowthIntelligence = useMemo(() => {
+    const labels = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const now = new Date();
+    const since = new Date(now);
+    since.setDate(since.getDate() - 29);
+    since.setHours(0, 0, 0, 0);
+    const buckets = labels.map((label) => ({ label, sales: 0, bills: 0, occurrences: 0 }));
+    for (let cursor = new Date(since); cursor <= now; cursor.setDate(cursor.getDate() + 1)) {
+      buckets[cursor.getDay()].occurrences += 1;
+    }
+    successfulPosSales.forEach((sale) => {
+      if (!sale.created_at) return;
+      const date = new Date(sale.created_at);
+      if (Number.isNaN(date.getTime()) || date < since || date > now) return;
+      const bucket = buckets[date.getDay()];
+      bucket.sales += Math.max(0, toNumber(sale.total_amount));
+      bucket.bills += 1;
+    });
+    const active = buckets.filter((day) => day.bills > 0);
+    const best = active.reduce((top, day) => day.sales > top.sales ? day : top, active[0] || { label: "—", sales: 0, bills: 0 });
+    const weakest = active.reduce((low, day) => day.sales < low.sales ? day : low, active[0] || { label: "—", sales: 0, bills: 0 });
+    const totalSales = buckets.reduce((sum, day) => sum + day.sales, 0);
+    const totalBills = buckets.reduce((sum, day) => sum + day.bills, 0);
+    const days = buckets.map((day) => ({ ...day, averagePerOccurrence: day.occurrences ? day.sales / day.occurrences : 0 }));
+    return { days, best, weakest, totalSales, totalBills, activeDays: active.length };
+  }, [successfulPosSales]);
+
+  // Owner Command Center: prioritize work from data already loaded by this dashboard.
+  // No extra database reads and no automatic financial, stock, or order mutations.
+  const ownerCommandCenter = useMemo(() => {
+    const customerDueTotal = creditAccounts.reduce((sum, account) => sum + Math.max(0, toNumber(account.current_balance)), 0);
+    const supplierDueTotal = suppliers.reduce((sum, supplier) => sum + Math.max(0, toNumber(supplier.current_balance)), 0);
+    const urgentStockCount = smartStockPredictions.filter((item) => item.risk === "OUT OF STOCK" || item.risk === "URGENT").length;
+    const actions = [
+      { key: "stock", title: "Review urgent stock", detail: urgentStockCount ? urgentStockCount + " variants need immediate attention" : "No urgent stock alerts in tracked data", count: urgentStockCount, href: "/admin/stock-intelligence", priority: urgentStockCount ? 1 : 5 },
+      { key: "orders", title: "Process online orders", detail: "Pending orders awaiting review", count: Math.max(0, dashboardStats.pendingOrders), href: "/admin/orders", priority: dashboardStats.pendingOrders ? 2 : 5 },
+      { key: "customers", title: "Follow up customer dues", detail: formatCurrency(customerDueTotal) + " outstanding across " + creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length + " accounts", count: creditAccounts.filter((a) => toNumber(a.current_balance) > 0).length, href: "/admin/customer-dues", priority: customerDueTotal > 0 ? 3 : 5 },
+      { key: "suppliers", title: "Review supplier payables", detail: formatCurrency(supplierDueTotal) + " outstanding across " + suppliers.filter((s) => toNumber(s.current_balance) > 0).length + " suppliers", count: suppliers.filter((s) => toNumber(s.current_balance) > 0).length, href: "/admin/suppliers", priority: supplierDueTotal > 0 ? 4 : 5 },
+    ];
+    return actions.sort((a, b) => a.priority - b.priority);
+  }, [creditAccounts, dashboardStats.pendingOrders, smartStockPredictions, suppliers]);
 
   const profitRevenue30d = dashboardProfitSummary.revenue;
   const grossProfit30d = dashboardProfitSummary.profit;
@@ -2271,69 +2463,7 @@ export default function AdminDashboardPage() {
 
 
 
-/* PREMIUM COLOR SYSTEM — executive KPI, profit intelligence and quick actions */
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric{
-          border:1px solid rgba(255,255,255,.24)!important;
-          border-radius:18px!important;
-          box-shadow:0 12px 28px rgba(15,35,75,.16),inset 0 1px 0 rgba(255,255,255,.22)!important;
-          transition:transform .2s ease,box-shadow .2s ease!important;
-        }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:hover{
-          transform:translateY(-3px)!important;
-          box-shadow:0 18px 34px rgba(15,35,75,.22),inset 0 1px 0 rgba(255,255,255,.25)!important;
-        }
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:not(.profit):not(.money):not(.receivable):not(.payable):not(.orders):not(.attention){background:linear-gradient(135deg,#123b86 0%,#2563c9 58%,#4f8ef0 100%)!important}
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit{background:linear-gradient(135deg,#075b49 0%,#07866b 58%,#29b58b 100%)!important}
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money{background:linear-gradient(135deg,#80500d 0%,#b77b19 55%,#e3b64e 100%)!important}
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable{background:linear-gradient(135deg,#84264f 0%,#b83c70 58%,#e66e9d 100%)!important}
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable{background:linear-gradient(135deg,#873b1c 0%,#b85b2d 58%,#e58a4c 100%)!important}
-        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders{background:linear-gradient(135deg,#40317e 0%,#6650b5 58%,#927ce3 100%)!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel{
-          background:linear-gradient(135deg,#f7f9ff 0%,#f4fbf8 52%,#fff9ed 100%)!important;
-          border:1px solid #dfe7f3!important;
-          box-shadow:0 16px 36px rgba(30,55,95,.09)!important;
-        }
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitHeader h2{color:#142b55!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitHeader>div>span{color:#526b96!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitSubtitle{color:#64748b!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard{
-          position:relative!important;overflow:hidden!important;isolation:isolate!important;
-          min-height:118px!important;padding:18px!important;border:1px solid transparent!important;
-          border-radius:17px!important;box-shadow:0 9px 22px rgba(35,55,90,.08)!important;
-          transition:transform .2s ease,box-shadow .2s ease!important;
-        }
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:hover{transform:translateY(-3px)!important;box-shadow:0 15px 28px rgba(35,55,90,.13)!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(1){background:linear-gradient(135deg,#e8f0ff,#f8fbff)!important;border-color:#cbdcff!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(2){background:linear-gradient(135deg,#def7ec,#f5fff9)!important;border-color:#b7e9d1!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(3){background:linear-gradient(135deg,#fff3d9,#fffbf0)!important;border-color:#f2dfae!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(4){background:linear-gradient(135deg,#ffe8ed,#fff7f8)!important;border-color:#f4c7d1!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(5){background:linear-gradient(135deg,#e5f2f7,#f7fcff)!important;border-color:#c5e0ea!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard span{color:#52627d!important;font-weight:850!important;letter-spacing:.8px!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard strong{color:#172b4d!important;font-size:clamp(20px,1.8vw,27px)!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard small{color:#64748b!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard.highlight{background:linear-gradient(135deg,#d9f5e8,#f3fff8)!important;border-color:#a9dfc4!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard.warning{background:linear-gradient(135deg,#ffe6e9,#fff6f6)!important;border-color:#f0c0c7!important}
-        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitOpenButton{background:linear-gradient(135deg,#0a2e73,#2464bd)!important;box-shadow:0 7px 17px rgba(10,46,115,.2)!important}
-        .dashboardPage.ncsAdvancedDashboard .quickActionsPanel{background:linear-gradient(145deg,#f7f9ff,#fff)!important;border:1px solid #e0e7f2!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction){
-          min-height:116px!important;border-radius:18px!important;
-          box-shadow:0 8px 18px rgba(25,45,80,.07)!important;
-          transition:transform .2s ease,box-shadow .2s ease!important;
-        }
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:hover){transform:translateY(-4px)!important;box-shadow:0 15px 26px rgba(25,45,80,.13)!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+1)){background:linear-gradient(135deg,#e7edff,#f7f9ff)!important;border-color:#cbd7ff!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+2)){background:linear-gradient(135deg,#def6e9,#f5fff8)!important;border-color:#bce8ce!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+3)){background:linear-gradient(135deg,#fff0d9,#fffaf1)!important;border-color:#f0ddb8!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+4)){background:linear-gradient(135deg,#ffe8ef,#fff7fa)!important;border-color:#f1cad8!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+5)){background:linear-gradient(135deg,#e2f3f7,#f5fcff)!important;border-color:#c3e2e9!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+6)){background:linear-gradient(135deg,#eee9ff,#faf8ff)!important;border-color:#d8cdf8!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+7)){background:linear-gradient(135deg,#ffebe2,#fff8f4)!important;border-color:#f2d0bf!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+8)){background:linear-gradient(135deg,#e5f4e9,#f8fff9)!important;border-color:#c8e5ce!important}
-        .dashboardPage.ncsAdvancedDashboard :global(.quickActionIcon){box-shadow:0 6px 14px rgba(20,35,70,.12)!important}
-        @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard{min-height:102px!important;padding:13px!important}.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard strong{font-size:19px!important}}
-
-        
-            `}</style>
+      `}</style>
       </main>
     );
   }
@@ -2350,6 +2480,12 @@ export default function AdminDashboardPage() {
           <div><span>NEW CITY STYLE</span><strong>STORE MANAGEMENT</strong></div>
         </div>
         <div className="ncsHeaderStatus"><i /> LIVE BUSINESS DATA <span>•</span> {adminEmail || "Administrator"}</div>
+        <div className="ncsLiveTicker" aria-live="off">
+          <span className="ncsLiveBadge"><i /> LIVE</span>
+          <strong>{liveNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true })}</strong>
+          <span className="ncsLiveSales">TODAY SALES <b>{formatCurrency(business.todaySales)}</b></span>
+          <small>{dataUpdatedAt ? "Synced " + dataUpdatedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) : "Syncing business data..."}</small>
+        </div>
         <div className="ncsHeaderActions">
           <button type="button" className={refreshing ? "refreshButton refreshing" : "refreshButton"} onClick={() => { void loadDashboard(true); void loadGoogleBusinessStatus(true); void loadAppDownloadStats(true); void loadProfitSummary(); void loadTodayOwnerProfit(); }} disabled={refreshing}>{refreshing ? "Refreshing…" : "↻ Refresh"}</button>
           <Link href="/admin/pos" className="newBillButton">＋ Create Bill</Link>
@@ -2358,18 +2494,126 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <section className="ncsWelcomePanel">
-        <div className="ncsWelcomeCopy">
-          <span className="ncsEyebrow">OWNER’S OVERVIEW</span>
-          <h1>Your store, at a glance.</h1>
-          <p>Sales, stock, customer accounts and store performance — together in one clear view.</p>
-          <div className="ncsWelcomeFacts">
-            <span><b>Today’s sales</b><strong>{formatCurrency(business.todaySales)}</strong></span>
-            <span><b>Customer receivables</b><strong>{formatCurrency(business.totalReceivable)}</strong></span>
-            <span><b>Low-stock alerts</b><strong>{dashboardStats.lowStockProducts}</strong></span>
+      <section className="ncsWelcomePanel ncsAiCommandCenter">
+      <NcsAiBusinessAdvisor
+        snapshot={{
+          todaySales: business.todaySales,
+          monthSales: business.monthSales,
+          todayProfit: todayOwnerProfit.actualProfit,
+          margin: todayOwnerProfit.margin,
+          grossProfit30d,
+          profitMargin30d,
+          receivables: business.totalReceivable,
+          payables: business.totalPayable,
+          lowStockProducts: dashboardStats.lowStockProducts,
+          pendingOrders: dashboardStats.pendingOrders,
+          monthExpenses: business.monthExpenses,
+          monthPurchases: business.monthPurchases,
+          trackedBills: todayOwnerProfit.trackedBills,
+        }}
+      />
+      </section>
+
+      <section aria-label="Three month sales intelligence" style={{ margin: "0 0 18px", padding: "22px clamp(14px,2vw,26px) 18px", border: "1px solid #d7e2f2", borderRadius: 22, background: "linear-gradient(135deg,#ffffff 0%,#f4f8ff 52%,#fffaf0 100%)", boxShadow: "0 16px 38px rgba(15,38,82,.10)", overflow: "hidden" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div><div style={{ color: "#b18a25", fontSize: 10, fontWeight: 900, letterSpacing: 1.6 }}>NEW CITY STYLE • OWNER INTELLIGENCE</div><strong style={{ display: "block", color: "#102d60", fontSize: "clamp(19px,2vw,25px)", marginTop: 4 }}>3-Month Sales Performance</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>Liquid smooth daily sales flow • three-month comparison</div></div>
+          <span style={{ padding: "8px 12px", borderRadius: 20, background: "#e9f8f1", color: "#087c62", fontSize: 10, fontWeight: 900 }}>● LIVE SALES DATA</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, marginTop: 17 }}>
+          {threeMonthSeries.map((month, index) => <div key={month.key} style={{ minWidth: 0, padding: "12px 14px", border: "1px solid #e1e9f4", borderRadius: 14, background: "rgba(255,255,255,.88)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#64748b", fontSize: 10, fontWeight: 850 }}><i style={{ width: 9, height: 9, flex: "0 0 auto", borderRadius: 10, background: month.color, boxShadow: "0 0 0 4px " + month.glow }} />{month.label}</div>
+            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{formatCurrency(month.total)}</strong>
+            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>Best day: {threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—"}</span>
+          </div>)}
+        </div>
+        <div style={{ marginTop: 16, padding: "14px 10px 8px", border: "1px solid #e3eaf4", borderRadius: 17, background: "linear-gradient(180deg,#fbfdff,#ffffff)", minWidth: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 8px 5px" }}><strong style={{ color: "#263b5e", fontSize: 11 }}>DAILY SALES COMPARISON</strong><span style={{ color: "#94a3b8", fontSize: 9 }}>₹ INR · Day of month</span></div>
+          <svg viewBox="0 0 1000 330" role="img" aria-label="Combined smooth daily sales graph for the last three months" style={{ display: "block", width: "100%", height: "clamp(230px,32vw,365px)", overflow: "visible" }}>
+            <defs>
+              <linearGradient id="ncsSalesBlueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2563eb" stopOpacity=".16" /><stop offset="100%" stopColor="#2563eb" stopOpacity="0" /></linearGradient>
+              <linearGradient id="ncsSalesGoldFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d4af37" stopOpacity=".13" /><stop offset="100%" stopColor="#d4af37" stopOpacity="0" /></linearGradient>
+              <linearGradient id="ncsSalesGreenFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity=".13" /><stop offset="100%" stopColor="#10b981" stopOpacity="0" /></linearGradient>
+              <linearGradient id="ncsSalesRedFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#ef4444" stopOpacity=".17" /><stop offset="100%" stopColor="#ef4444" stopOpacity="0" /></linearGradient>
+            </defs>
+            {[0,1,2,3,4].map((tick) => { const y = 28 + tick * 62; const value = threeMonthMax * (4 - tick) / 4; return <g key={tick}><line x1="66" x2="970" y1={y} y2={y} stroke="#e8eef6" strokeDasharray="4 7" /><text x="56" y={y+4} textAnchor="end" fill="#8491a5" fontSize="11">{value >= 1000 ? "₹" + (value/1000).toFixed(0) + "k" : "₹" + Math.round(value)}</text></g>; })}
+            {[1,5,10,15,20,25,31].map((day) => <g key={day}><line x1={74+((day-1)/30)*880} x2={74+((day-1)/30)*880} y1="28" y2="276" stroke="#f0f3f8" strokeDasharray="2 8" /><text x={74+((day-1)/30)*880} y="302" textAnchor="middle" fill="#8491a5" fontSize="11">{day}</text></g>)}
+            {threeMonthSeries.map((month,index) => {
+              const coords = month.points.map(point => ({ x: 74 + ((point.day-1)/30)*880, y: 276 - (Math.max(0,point.amount)/threeMonthMax)*248 }));
+              let path = "";
+              if (coords.length) {
+                path = "M " + coords[0].x + " " + coords[0].y;
+                for (let i=0;i<coords.length-1;i++) {
+                  const p0=coords[Math.max(0,i-1)],p1=coords[i],p2=coords[i+1],p3=coords[Math.min(coords.length-1,i+2)];
+                  path += " C " + (p1.x+(p2.x-p0.x)/6) + " " + (p1.y+(p2.y-p0.y)/6) + ", " + (p2.x-(p3.x-p1.x)/6) + " " + (p2.y-(p3.y-p1.y)/6) + ", " + p2.x + " " + p2.y;
+                }
+              }
+              const fillPath = path ? path + " L " + coords[coords.length-1].x + " 276 L " + coords[0].x + " 276 Z" : "";
+              const lowest = month.total === Math.min(...threeMonthSeries.map(m=>m.total));
+              const stroke = lowest ? "#ef4444" : month.color;
+              const fill = lowest ? "url(#ncsSalesRedFill)" : index===0 ? "url(#ncsSalesBlueFill)" : index===1 ? "url(#ncsSalesGoldFill)" : "url(#ncsSalesGreenFill)";
+              return <g key={month.key}>
+                <path d={fillPath} fill={fill} />
+                <path d={path} fill="none" stroke={stroke} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 3px 5px " + (lowest ? "rgba(239,68,68,.22)" : month.glow) + ")" }} />
+                <title>{month.label} · {formatCurrency(month.total)}{lowest ? " · Lowest month" : ""}</title>
+              </g>;
+            })}
+            <line x1="66" x2="970" y1="276" y2="276" stroke="#cbd5e1" strokeWidth="1.2" />
+          </svg>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "12px 25px", flexWrap: "wrap", padding: "3px 8px 8px" }}>
+            {threeMonthSeries.map(month => { const lowest = month.total === Math.min(...threeMonthSeries.map(m=>m.total)); return <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#52627b", fontSize: 10, fontWeight: 800 }}><i style={{ width: 23, height: 4, borderRadius: 4, background: lowest ? "#ef4444" : month.color }} />{month.label}{lowest ? " · Lowest" : ""}</span>; })}
           </div>
         </div>
-        <div className="ncsWelcomeAccent" aria-hidden="true"><div className="ncsAccentRing" /><div className="ncsAccentCore">NCS</div><span>STYLE FOR EVERY FAMILY</span></div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#edf3fb", color: "#52627a", fontSize: 10 }}>
+          <span>Silky smooth curves without daily dots. The lowest-sales month is highlighted in red.</span><span style={{ fontWeight: 850, color: "#102d60" }}>No bill, stock or dues changes</span>
+        </div>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
+        <div className="sectionHeader" style={{ marginBottom: 18 }}>
+          <div><span style={{ color: "#6D4DFF", fontWeight: 800, letterSpacing: 1.2 }}>OWNER BUSINESS INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Business Growth & Comparisons</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>POS net sales • same-time comparisons • India local time</p></div>
+          <span style={{ fontSize: 12, color: "#64748b" }}>Updated {comparisonNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
+          {[
+            { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
+            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthComparisonSales, change: monthSalesChange, previousLabel: "Previous month same period" },
+          ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {formatCurrency(item.previous)}</div>
+            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
+          </div>)}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
+          {[
+            { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
+            { title: "Previous Month vs This Month", left: "Previous month", right: "This month", a: previousMonthComparisonSales, b: monthComparisonSales },
+          ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
+            <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
+              {[{ label: chart.left, value: chart.a, color: "#9aa8c7" }, { label: chart.right, value: chart.b, color: "#6D4DFF" }].map((bar) => <div key={bar.label} style={{ display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", height: "100%", gap: 5 }}>
+                <b style={{ fontSize: 11, color: "#334155" }}>{formatCurrency(bar.value)}</b><div title={bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
+              </div>)}
+            </div>
+          </div>)}
+        </div>
+        <div style={{ marginTop: 14, padding: 18, border: "1px solid #dbe5f3", borderRadius: 16, background: "linear-gradient(135deg,#f4f8ff,#fffdf5)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div><strong style={{ color: "#102d60", fontSize: 14 }}>Sales Intelligence</strong><div style={{ color: "#64748b", fontSize: 10, marginTop: 3 }}>Insights calculated from recorded POS sales already loaded on this dashboard</div></div>
+            <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 13 }}>
+            {[
+              { label: "AVERAGE NET SALES / DAY", value: formatCurrency(currentMonthAveragePerDay), note: "Current month elapsed days" },
+              { label: "BEST SALES DAY", value: bestSalesDay.day ? formatCurrency(bestSalesDay.amount) : "—", note: bestSalesDay.day ? "Day " + bestSalesDay.day + " of this month" : "No recorded sales yet" },
+              { label: "ACTIVE SALES DAYS", value: String(currentMonthActiveDays), note: "Days with positive net sales" },
+              { label: "MONTH-TO-DATE CHANGE", value: monthSalesChange === null ? "—" : (monthSalesChange >= 0 ? "+" : "−") + Math.abs(monthSalesChange).toFixed(1) + "%", note: "Vs same elapsed period last month" },
+            ].map((item) => <div key={item.label} style={{ padding: "12px 13px", borderRadius: 12, border: "1px solid #e4eaf4", background: "#fff", minWidth: 0 }}>
+              <span style={{ display: "block", color: "#718096", fontSize: 9, fontWeight: 900, letterSpacing: .6 }}>{item.label}</span>
+              <strong style={{ display: "block", marginTop: 7, color: "#102d60", fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{item.value}</strong>
+              <small style={{ display: "block", marginTop: 4, color: "#7b8799", fontSize: 9 }}>{item.note}</small>
+            </div>)}
+          </div>
+        </div>
+        <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
       </section>
 
       <section className="ncsModuleSection" aria-label="Store management modules">
@@ -2391,6 +2635,65 @@ export default function AdminDashboardPage() {
            remain intact; this layer only adds a spatial navigation surface
            and unifies motion/depth language.
            ============================================================ */
+        .ncsWelcomePanel.ncsAiCommandCenter {
+          display:block!important;
+          padding:0!important;
+          overflow:visible!important;
+          background:transparent!important;
+          border:0!important;
+          box-shadow:none!important;
+        }
+        .ncsWelcomePanel.ncsAiCommandCenter > section {
+          margin:0!important;
+          width:100%!important;
+          border-radius:24px!important;
+          box-shadow:0 18px 42px rgba(10,46,115,.14)!important;
+        }
+        .ncsLiveTicker { display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:8px 12px;margin:0 8px;border:1px solid rgba(212,175,55,.32);border-radius:14px;background:linear-gradient(135deg,rgba(8,35,82,.94),rgba(17,76,111,.94));color:#fff;box-shadow:0 7px 18px rgba(7,29,69,.12);font-variant-numeric:tabular-nums; }
+        .ncsLiveTicker > strong {font-size:13px;letter-spacing:.3px;white-space:nowrap}
+        .ncsLiveBadge {display:inline-flex;align-items:center;gap:5px;color:#b8f5d2;font-size:9px;font-weight:900;letter-spacing:.8px}
+        .ncsLiveBadge i {width:7px;height:7px;border-radius:50%;background:#32d583;box-shadow:0 0 0 4px rgba(50,213,131,.13);animation:ncsLiveBlink 1.8s ease-in-out infinite}
+        .ncsLiveSales {font-size:9px;color:#d7e5ff;white-space:nowrap}
+        .ncsLiveSales b {margin-left:4px;color:#f6d778;font-size:12px}
+        .ncsLiveTicker small {font-size:9px;color:#c3d5f5;white-space:nowrap}
+        @keyframes ncsLiveBlink {50%{opacity:.45;box-shadow:0 0 0 6px rgba(50,213,131,.04)}}
+        @media(max-width:760px){.ncsLiveTicker{width:100%;margin:8px 0}}
+
+        /* Final KPI cleanup: remove inherited decorative rails and text markers */
+        .dashboardPage .executivePulseMetric,
+        .dashboardPage .executivePulseMetric.profit,
+        .dashboardPage .executivePulseMetric.money,
+        .dashboardPage .executivePulseMetric.receivable,
+        .dashboardPage .executivePulseMetric.payable,
+        .dashboardPage .executivePulseMetric.orders {
+          border-left:1px solid rgba(212,175,55,.30) !important;
+          outline:0 !important;
+          box-shadow:0 10px 24px rgba(10,35,82,.10) !important;
+          background:linear-gradient(145deg,#12366f 0%,#1b5885 100%) !important;
+          padding-left:18px !important;
+        }
+        .dashboardPage .executivePulseMetric::before,
+        .dashboardPage .executivePulseMetric::after,
+        .dashboardPage .executivePulseMetric span::before,
+        .dashboardPage .executivePulseMetric span::after,
+        .dashboardPage .executivePulseMetric strong::before,
+        .dashboardPage .executivePulseMetric strong::after,
+        .dashboardPage .executivePulseMetric small::before,
+        .dashboardPage .executivePulseMetric small::after {
+          content:none !important;display:none !important;border:0 !important;
+          box-shadow:none !important;animation:none !important;
+        }
+        .dashboardPage .executivePulseMetric span,
+        .dashboardPage .executivePulseMetric strong,
+        .dashboardPage .executivePulseMetric small {
+          display:block !important;border:0 !important;border-left:0 !important;
+          padding-left:0 !important;box-shadow:none !important;
+          background:transparent !important;
+        }
+        .dashboardPage .executivePulseMetric span {color:#f6d778 !important;font-size:9px !important}
+        .dashboardPage .executivePulseMetric strong {color:#fff !important;font-size:clamp(20px,1.7vw,25px) !important}
+        .dashboardPage .executivePulseMetric.profit strong {color:#a8f2d0 !important}
+        .dashboardPage .executivePulseMetric small {color:rgba(255,255,255,.78) !important;font-size:9px !important}
         .dashboardPage.ncsAdvancedDashboard {
           --mx-ink:#1b1732;
           --mx-violet:#6d4dff;
@@ -2834,91 +3137,9 @@ export default function AdminDashboardPage() {
 
       `}</style>
 
-      <section className="executivePulseStrip">
-        <div className="executivePulseLead">
-          <span>OWNER EXECUTIVE PULSE</span>
-          <strong>
-            {todayOwnerProfit.lossAlerts > 0
-              ? "Immediate margin attention"
-              : todayOwnerProfit.lowProfitAlerts > 0 ||
-                  dashboardStats.lowStockProducts > 0 ||
-                  dashboardStats.pendingOrders > 0
-                ? "Business needs follow-up"
-                : "Business is under control"}
-          </strong>
-          <small>
-            Live command summary from POS, profit, inventory and online operations.
-          </small>
-        </div>
+      
 
-        <div className="executivePulseMetric">
-          <span>TODAY SALES</span>
-          <strong>{formatCurrency(business.todaySales)}</strong>
-          <small>{business.todayBills} transaction(s)</small>
-        </div>
 
-        <div className="executivePulseMetric profit">
-          <span>ACTUAL PROFIT</span>
-          <strong>{formatCurrency(todayOwnerProfit.actualProfit)}</strong>
-          <small>{todayOwnerProfit.margin.toFixed(1)}% tracked margin</small>
-        </div>
-
-        <div className="executivePulseMetric money">
-          <span>MONEY POSITION</span>
-          <strong>
-            {formatCurrency(
-              business.cashBalance + business.digitalBalance,
-            )}
-          </strong>
-          <small>Cash + digital estimate</small>
-        </div>
-
-        <div className="executivePulseMetric receivable">
-          <span>CUSTOMER DUES</span>
-          <strong>{formatCurrency(business.totalReceivable)}</strong>
-          <small>
-            {creditAccounts.filter((account) =>
-              toNumber(account.current_balance) > 0,
-            ).length} customers pending
-          </small>
-        </div>
-
-        <div className="executivePulseMetric payable">
-          <span>SUPPLIER PAYABLE</span>
-          <strong>{formatCurrency(business.totalPayable)}</strong>
-          <small>
-            {suppliers.filter((supplier) =>
-              toNumber(supplier.current_balance) > 0,
-            ).length} suppliers pending
-          </small>
-        </div>
-
-        <div className="executivePulseMetric orders">
-          <span>ONLINE ORDERS</span>
-          <strong>{dashboardStats.pendingOrders}</strong>
-          <small>Pending fulfilment</small>
-        </div>
-
-        <div
-          className={`executivePulseMetric attention ${
-            todayOwnerProfit.lossAlerts > 0 ||
-            todayOwnerProfit.lowProfitAlerts > 0 ||
-            dashboardStats.lowStockProducts > 0 ||
-            dashboardStats.pendingOrders > 0
-              ? "active"
-              : ""
-          }`}
-        >
-          <span>ACTION LOAD</span>
-          <strong>
-            {todayOwnerProfit.lossAlerts +
-              todayOwnerProfit.lowProfitAlerts +
-              dashboardStats.lowStockProducts +
-              dashboardStats.pendingOrders}
-          </strong>
-          <small>Profit + stock + order alerts</small>
-        </div>
-      </section>
 
       {errorMessage && (
         <div className="message errorMessage">
@@ -2932,179 +3153,11 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      <section className="primaryKpis">
-        <BusinessKpi
-          icon="₹"
-          label="Today Sales"
-          value={formatCurrency(business.todaySales)}
-          note={`${business.todayBills} transaction${
-            business.todayBills === 1 ? "" : "s"
-          } today${
-            business.todayExchangeCount > 0
-              ? ` • ${business.todayExchangeCount} exchange`
-              : ""
-          }`}
-          tone="blue"
-        />
-        <BusinessKpi
-          icon="↗"
-          label="This Month Sales"
-          value={formatCurrency(business.monthSales)}
-          note={`${business.monthBills} transactions${
-            business.monthExchangeCount > 0
-              ? ` • ${business.monthExchangeCount} exchange`
-              : ""
-          }`}
-          tone="gold"
-        />
-        <BusinessKpi
-          icon="↓"
-          label="Total Receivable"
-          value={formatCurrency(business.totalReceivable)}
-          note={`${
-            creditAccounts.filter(
-              (account) =>
-                toNumber(account.current_balance) > 0,
-            ).length
-          } customers pending`}
-          tone="green"
-        />
-        <BusinessKpi
-          icon="↑"
-          label="Total Payable"
-          value={formatCurrency(business.totalPayable)}
-          note={`${
-            suppliers.filter(
-              (supplier) =>
-                toNumber(supplier.current_balance) > 0,
-            ).length
-          } suppliers pending`}
-          tone="red"
-        />
-      </section>
+      
 
-      <section className="todayOwnerProfitPanel">
-        <div className="todayProfitGlow" aria-hidden="true" />
+      
 
-        <div className="todayProfitHeader">
-          <div>
-            <span>TODAY • OWNER PROFIT SNAPSHOT</span>
-            <h2>Today&apos;s Actual Profit</h2>
-            <p>
-              Private registered-stock profit from completed bills.
-              MRP is never used and Quick Items are excluded.
-            </p>
-          </div>
-
-          <Link
-            href="/admin/owner-control"
-            className="todayProfitOpenButton"
-          >
-            Open Owner Control Center →
-          </Link>
-        </div>
-
-        {todayOwnerProfitLoading ? (
-          <div className="todayProfitLoading">
-            Reading today&apos;s completed bill profit...
-          </div>
-        ) : (
-          <div className="todayProfitGrid">
-            <div className="todayProfitMetric heroMetric">
-              <span>ACTUAL PROFIT</span>
-              <strong
-                className={
-                  todayOwnerProfit.actualProfit < 0
-                    ? "negative"
-                    : "positive"
-                }
-              >
-                {formatCurrency(todayOwnerProfit.actualProfit)}
-              </strong>
-              <small>
-                Registered revenue − registered purchase cost
-              </small>
-            </div>
-
-            <div className="todayProfitMetric">
-              <span>PROFIT MARGIN</span>
-              <strong>{todayOwnerProfit.margin.toFixed(1)}%</strong>
-              <small>Today&apos;s tracked registered-stock margin</small>
-            </div>
-
-            <div className="todayProfitMetric">
-              <span>TRACKED BILLS</span>
-              <strong>{todayOwnerProfit.trackedBills}</strong>
-              <small>
-                {formatCurrency(todayOwnerProfit.trackedBillValue)} bill value
-              </small>
-            </div>
-
-            <div className="todayProfitMetric">
-              <span>REGISTERED REVENUE</span>
-              <strong>
-                {formatCurrency(todayOwnerProfit.registeredRevenue)}
-              </strong>
-              <small>
-                Purchase cost {formatCurrency(todayOwnerProfit.purchaseCost)}
-              </small>
-            </div>
-
-            <div className="todayProfitMetric warning">
-              <span>LOW PROFIT ALERTS</span>
-              <strong>{todayOwnerProfit.lowProfitAlerts}</strong>
-              <small>Pre-bill margin warnings today</small>
-            </div>
-
-            <div className="todayProfitMetric danger">
-              <span>LOSS ALERTS</span>
-              <strong>{todayOwnerProfit.lossAlerts}</strong>
-              <small>Below purchase-cost warnings today</small>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="secondaryKpis">
-        <MiniKpi
-          label="Cash Balance"
-          motion="cash"
-          value={formatCurrency(business.cashBalance)}
-          note="Current month estimate"
-        />
-        <MiniKpi
-          label="Digital Balance"
-          motion="digital"
-          value={formatCurrency(business.digitalBalance)}
-          note="UPI / Card / Bank"
-        />
-        <MiniKpi
-          label="Today Expenses"
-          motion="expense"
-          value={formatCurrency(business.todayExpenses)}
-          note="Daily expense book"
-        />
-        <MiniKpi
-          label="Month Expenses"
-          motion="expense"
-          value={formatCurrency(business.monthExpenses)}
-          note="All expense categories"
-        />
-        <MiniKpi
-          label="Month Purchases"
-          motion="purchase"
-          value={formatCurrency(business.monthPurchases)}
-          note="Supplier stock purchases"
-        />
-        <MiniKpi
-          label="Est. Operating Profit"
-          motion={business.estimatedOperatingProfit >= 0 ? "profit" : "loss"}
-          value={formatCurrency(
-            business.estimatedOperatingProfit,
-          )}
-          note="Sales − purchases − expenses"
-        />
-      </section>
+      
 
       <section className="profitIntelligencePanel">
         <div className="profitGlow" aria-hidden="true" />
@@ -3164,7 +3217,177 @@ export default function AdminDashboardPage() {
         )}
       </section>
 
-      <section className="googleBusinessPanel">
+            <details style={{ margin: "0 0 22px", border: "1px solid #dce5f2", borderRadius: 18, background: "#fff", overflow: "hidden" }}>
+        <summary style={{ cursor: "pointer", listStyle: "none", padding: "17px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, background: "linear-gradient(110deg,#0a2e73,#164d78)", color: "#fff" }}>
+          <span><strong style={{ display: "block", fontSize: 15 }}>Advanced Business Intelligence</strong><small style={{ display: "block", marginTop: 4, color: "#dce8f7", fontSize: 11 }}>Stock prediction • customer insights • sales growth • product performance</small></span>
+          <span style={{ color: "#f1d98b", fontSize: 11, fontWeight: 900 }}>OPEN INSIGHTS ↓</span>
+        </summary>
+        <div style={{ padding: "16px 16px 2px" }}>
+<section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f0f7ff,#fffdf5)", border: "1px solid #dce7f5" }}>
+        <div className="sectionHeader" style={{ marginBottom: 8 }}>
+          <div><span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>SMART STOCK PREDICTION</span><h2 style={{ marginTop: 5 }}>Reorder Before You Run Out</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Based on current stock and recorded sales over the last 30 days. Advisory only — no stock changes.</p></div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        {profitSummaryLoading ? <p style={{ color: "#64748b", fontSize: 12 }}>Preparing stock predictions…</p> : smartStockPredictions.length === 0 ? <p style={{ color: "#64748b", fontSize: 12 }}>No urgent reorder signals in the tracked 30-day stock data.</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10, marginTop: 14 }}>
+          {smartStockPredictions.map((item) => <div key={item.key} style={{ padding: 14, borderRadius: 13, background: "#fff", border: "1px solid #e2e8f0", minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><strong style={{ color: "#172554", fontSize: 13 }}>{item.product}</strong><span style={{ color: item.risk === "OUT OF STOCK" || item.risk === "URGENT" ? "#b91c1c" : "#a16207", fontSize: 9, fontWeight: 900 }}>{item.risk}</span></div>
+            <div style={{ color: "#64748b", fontSize: 11, marginTop: 4 }}>{item.variant}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>AVAILABLE STOCK</small><strong style={{ display: "block", color: "#102d60", fontSize: 19 }}>{item.stock}</strong></div>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>30-DAY SOLD</small><strong style={{ display: "block", color: "#102d60", fontSize: 19 }}>{item.sold30d}</strong></div>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>EST. DAYS LEFT</small><strong style={{ display: "block", color: "#102d60", fontSize: 16 }}>{item.daysCover === null ? "No recent sales" : item.daysCover.toFixed(1) + " days"}</strong></div>
+              <div><small style={{ color: "#64748b", fontSize: 9 }}>SUGGESTED TOP-UP</small><strong style={{ display: "block", color: "#087c62", fontSize: 16 }}>{item.suggestedQty} units</strong></div>
+            </div>
+          </div>)}
+        </div>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Planning estimate: average 30-day sales pace × 14 days, less current stock. Confirm supplier availability and actual shelf stock before purchasing.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f4f7ff,#fffaf0)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div><span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>CUSTOMER INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Understand Your Best Customers</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Insights from recorded POS bills already loaded on this dashboard.</p></div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          {[
+            { label: "IDENTIFIED CUSTOMERS", value: customerIntelligence.total.toLocaleString("en-IN") },
+            { label: "REPEAT CUSTOMERS", value: customerIntelligence.repeat.toLocaleString("en-IN") },
+            { label: "REPEAT CUSTOMER RATE", value: customerIntelligence.repeatRate.toFixed(1) + "%" },
+            { label: "AVG. SPEND / CUSTOMER", value: formatCurrency(customerIntelligence.averageSpend) },
+          ].map((metric) => <div key={metric.label} style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#718096", fontSize: 9, fontWeight: 900 }}>{metric.label}</span><strong style={{ display: "block", color: "#102d60", fontSize: 20, marginTop: 6 }}>{metric.value}</strong></div>)}
+        </div>
+        <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 9 }}>
+          {customerIntelligence.top.map((customer, index) => <div key={customer.phone || customer.name + index} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: 12, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <div style={{ minWidth: 0 }}><strong style={{ display: "block", color: "#172554", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{index + 1}. {customer.name}</strong><small style={{ color: "#64748b", fontSize: 10 }}>{customer.bills} bills • {customer.phone ? "Phone recorded" : "Name match"}</small></div>
+            <strong style={{ color: "#087c62", fontSize: 13, whiteSpace: "nowrap" }}>{formatCurrency(customer.spend)}</strong>
+          </div>)}
+        </div>
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Customer matching uses phone number when available, otherwise customer name. Figures reflect loaded, successful POS bills only; anonymous bills are excluded.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#0a2e73,#173f80 58%,#263b59)", color: "#fff", boxShadow: "0 14px 36px rgba(10,46,115,.16)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
+          <div>
+            <span style={{ color: "#e8c96a", fontSize: 10, fontWeight: 900, letterSpacing: 1.5 }}>NEW CITY STYLE • OWNER COMMAND CENTER</span>
+            <h2 style={{ margin: "7px 0 4px", fontSize: 23 }}>Your priority action plan</h2>
+            <p style={{ margin: 0, color: "#dbe6f7", fontSize: 12 }}>A single view of what deserves attention next. Review each item before taking action.</p>
+          </div>
+          <span style={{ padding: "7px 11px", borderRadius: 99, background: "rgba(255,255,255,.12)", color: "#f8e7aa", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(205px,1fr))", gap: 10, marginTop: 18 }}>
+          {ownerCommandCenter.map((item, index) => <div key={item.key} style={{ padding: 14, borderRadius: 13, background: "rgba(255,255,255,.97)", color: "#172554", border: "1px solid rgba(255,255,255,.45)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ color: "#a17b20", fontSize: 9, fontWeight: 900 }}>PRIORITY {index + 1}</span>
+              <strong style={{ color: item.count > 0 ? "#b45309" : "#087c62", fontSize: 19 }}>{item.count}</strong>
+            </div>
+            <h3 style={{ margin: "9px 0 5px", fontSize: 14 }}>{item.title}</h3>
+            <p style={{ minHeight: 32, margin: 0, color: "#64748b", fontSize: 11 }}>{item.detail}</p>
+            <Link href={item.href} style={{ display: "inline-block", marginTop: 12, color: "#0a2e73", fontSize: 11, fontWeight: 900 }}>Review workspace →</Link>
+          </div>)}
+        </div>
+        <p style={{ margin: "13px 0 0", color: "#dbe6f7", fontSize: 10 }}>Planning guidance only. Counts and balances come from data already loaded on this dashboard; no bills, payments, dues, stock, or orders are changed automatically.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#fff,#f4f7ff)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>SALES GROWTH INTELLIGENCE</span>
+            <h2 style={{ marginTop: 5 }}>Find Your Strongest Sales Days</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Weekday pattern from the last 30 days of successful POS bills already loaded.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>30-DAY POS SALES</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{formatCurrency(salesGrowthIntelligence.totalSales)}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>RECORDED BILLS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{salesGrowthIntelligence.totalBills}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>STRONGEST WEEKDAY</span><strong style={{ display: "block", marginTop: 6, color: "#087c62", fontSize: 19 }}>{salesGrowthIntelligence.best.label}</strong><small style={{ color: "#64748b" }}>{formatCurrency(salesGrowthIntelligence.best.sales)} recorded</small></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>LOWEST RECORDED WEEKDAY</span><strong style={{ display: "block", marginTop: 6, color: "#a16207", fontSize: 19 }}>{salesGrowthIntelligence.weakest.label}</strong><small style={{ color: "#64748b" }}>{formatCurrency(salesGrowthIntelligence.weakest.sales)} recorded</small></div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(125px,1fr))", gap: 8, marginTop: 13 }}>
+          {salesGrowthIntelligence.days.map((day) => <div key={day.label} style={{ padding: 10, borderRadius: 10, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 5, color: "#475569", fontSize: 10, fontWeight: 800 }}><span>{day.label.slice(0, 3)}</span><span>{day.occurrences} days</span></div>
+            <strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 13 }}>{formatCurrency(day.sales)}</strong>
+            <small style={{ display: "block", marginTop: 3, color: "#64748b", fontSize: 9 }}>{day.bills} bills • Avg {formatCurrency(day.averagePerOccurrence)} / day</small>
+            <div style={{ height: 5, marginTop: 7, borderRadius: 9, background: "#e8edf5", overflow: "hidden" }}><div style={{ height: "100%", width: (salesGrowthIntelligence.best.sales > 0 ? Math.max(0, day.sales / salesGrowthIntelligence.best.sales * 100) : 0) + "%", background: "#0a2e73", borderRadius: 9 }} /></div>
+          </div>)}
+        </div>
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Action idea: test a small product display or customer reminder on a weaker weekday, then compare the next 30 days. Each weekday shows its total across the last 30 days and its average per occurrence (for example, average per Sunday). This is a historical average, not a forecast.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#fff,#f7f9ff)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>BEST-SELLING PRODUCTS INTELLIGENCE</span>
+            <h2 style={{ marginTop: 5 }}>What Customers Are Buying</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Top products ranked by recorded units sold in the last 30 days.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>EXISTING DATA ONLY</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginBottom: 13 }}>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>TRACKED PRODUCTS SOLD</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{bestSellingProducts.trackedProducts}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>UNITS SOLD • 30 DAYS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{bestSellingProducts.totalUnits.toLocaleString("en-IN")}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>TRACKED REVENUE</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 19 }}>{formatCurrency(bestSellingProducts.totalRevenue)}</strong></div>
+        </div>
+        {bestSellingProducts.top.length ? <div style={{ display: "grid", gap: 8 }}>
+          {bestSellingProducts.top.map((product, index) => <div key={product.productId} style={{ display: "grid", gridTemplateColumns: "30px minmax(0,1fr) auto", alignItems: "center", gap: 10, padding: 11, borderRadius: 11, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <strong style={{ color: "#a17b20", fontSize: 15 }}>#{index + 1}</strong>
+            <div style={{ minWidth: 0 }}><strong style={{ display: "block", color: "#102d60", fontSize: 12 }}>{product.name}</strong><span style={{ color: "#64748b", fontSize: 10 }}>{product.sold.toLocaleString("en-IN")} units • {product.share.toFixed(1)}% of tracked units</span><div style={{ height: 4, marginTop: 6, borderRadius: 8, background: "#e8edf5", overflow: "hidden" }}><div style={{ height: "100%", width: product.share + "%", background: "#0a2e73" }} /></div></div>
+            <div style={{ textAlign: "right" }}><strong style={{ color: "#087c62", fontSize: 12 }}>{formatCurrency(product.revenue)}</strong><small style={{ display: "block", color: "#64748b", fontSize: 9 }}>Tracked gross profit {formatCurrency(product.profit)}</small></div>
+          </div>)}
+        </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No product-level sales rows are available in the currently loaded intelligence data.</p>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Ranking uses tracked 30-day variant intelligence grouped by product. Revenue and gross profit include only rows with available purchase-cost tracking; use this as a guide, not a complete audited product ledger.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#fffdf7,#fff)", border: "1px solid #eadfbf" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#9a6a12", fontWeight: 900, letterSpacing: 1 }}>SLOW-MOVING STOCK WATCH</span>
+            <h2 style={{ marginTop: 5 }}>Stock That Needs Attention</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Products with available stock but 0–2 tracked units sold in the last 30 days.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#fff3d6", color: "#8a5b0b", fontSize: 9, fontWeight: 900 }}>ADVISORY ONLY</span>
+        </div>
+        {slowMovingStock.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 9 }}>
+          {slowMovingStock.map((item) => <div key={item.productId} style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #eee3c8" }}>
+            <strong style={{ display: "block", color: "#102d60", fontSize: 12 }}>{item.name}</strong>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 10 }}><span style={{ color: "#64748b", fontSize: 10 }}>Available stock</span><strong style={{ color: "#a16207", fontSize: 12 }}>{item.stock.toLocaleString("en-IN")}</strong></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 5 }}><span style={{ color: "#64748b", fontSize: 10 }}>Sold in 30 days</span><strong style={{ color: "#102d60", fontSize: 12 }}>{item.sold.toLocaleString("en-IN")}</strong></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 5 }}><span style={{ color: "#64748b", fontSize: 10 }}>Tracked stock investment</span><strong style={{ color: "#087c62", fontSize: 12 }}>{formatCurrency(item.investment)}</strong></div>
+          </div>)}
+        </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No slow-moving products found in the currently tracked 30-day data.</p>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Review sizes, display placement and product photos before planning a promotion. This is a signal from tracked sales rows, not proof that stock is unsellable; no automatic discount or stock change is made.</p>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 22, padding: 22, borderRadius: 20, background: "linear-gradient(135deg,#f5faff,#fff)", border: "1px solid #dce5f2" }}>
+        <div className="sectionHeader" style={{ marginBottom: 14 }}>
+          <div>
+            <span style={{ color: "#0a2e73", fontWeight: 900, letterSpacing: 1 }}>CUSTOMER RETENTION INTELLIGENCE</span>
+            <h2 style={{ marginTop: 5 }}>Bring Customers Back</h2>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>Customer activity patterns from successful POS bills already loaded.</p>
+          </div>
+          <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e8f1ff", color: "#174a9b", fontSize: 9, fontWeight: 900 }}>NO EXTRA DATABASE QUERIES</span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>BOUGHT IN LAST 30 DAYS</span><strong style={{ display: "block", marginTop: 6, color: "#087c62", fontSize: 20 }}>{customerRetentionIntelligence.recentCount}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>REPEAT CUSTOMERS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 20 }}>{customerRetentionIntelligence.repeatCount}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>ONE-TIME CUSTOMERS</span><strong style={{ display: "block", marginTop: 6, color: "#102d60", fontSize: 20 }}>{customerRetentionIntelligence.oneTimeCount}</strong></div>
+          <div style={{ padding: 13, borderRadius: 12, background: "#fff", border: "1px solid #e2e8f0" }}><span style={{ color: "#64748b", fontSize: 9, fontWeight: 900 }}>NO PURCHASE IN 30+ DAYS</span><strong style={{ display: "block", marginTop: 6, color: "#a16207", fontSize: 20 }}>{customerRetentionIntelligence.dormantCount}</strong></div>
+        </div>
+        <h3 style={{ margin: "16px 0 8px", color: "#102d60", fontSize: 13 }}>Suggested customer follow-up list</h3>
+        {customerRetentionIntelligence.reactivation.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
+          {customerRetentionIntelligence.reactivation.map((customer, index) => <div key={(customer.phone || customer.name) + index} style={{ padding: 11, borderRadius: 10, background: "#fff", border: "1px solid #e2e8f0" }}>
+            <strong style={{ display: "block", color: "#102d60", fontSize: 11 }}>{customer.name}</strong>
+            <span style={{ display: "block", marginTop: 4, color: "#64748b", fontSize: 10 }}>{customer.bills} bills • Last recorded purchase {new Date(customer.lastPurchase).toLocaleDateString("en-IN")}</span>
+            <strong style={{ display: "block", marginTop: 5, color: "#087c62", fontSize: 11 }}>{formatCurrency(customer.spend)} lifetime in loaded POS data</strong>
+          </div>)}
+        </div> : <p style={{ color: "#64748b", fontSize: 12 }}>No identified customers with a recorded purchase older than 30 days in the loaded POS data.</p>}
+        <p style={{ margin: "12px 0 0", color: "#64748b", fontSize: 10 }}>Phone number is used to match customers where available, otherwise name. This list is based only on identified customers and loaded successful POS bills; it does not send messages or modify customer records.</p>
+      </section>
+
+              </div>
+      </details>
+
+<section className="googleBusinessPanel">
         <div className="sectionHeader">
           <div>
             <span>GOOGLE BUSINESS</span>
@@ -3346,113 +3569,9 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      <section className="panel" style={{ marginBottom: 22, padding: 24, borderRadius: 22, background: "linear-gradient(135deg, #ffffff 0%, #f3f6ff 58%, #fffaf0 100%)", border: "1px solid #e4e9f5" }}>
-        <div className="sectionHeader" style={{ marginBottom: 18 }}>
-          <div><span style={{ color: "#6D4DFF", fontWeight: 800, letterSpacing: 1.2 }}>OWNER BUSINESS INTELLIGENCE</span><h2 style={{ marginTop: 5 }}>Business Growth & Comparisons</h2><p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>POS net sales • same-time comparisons • India local time</p></div>
-          <span style={{ fontSize: 12, color: "#64748b" }}>Updated {comparisonNow.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
-          {[
-            { title: "TODAY • SO FAR", current: todayComparisonSales, previous: yesterdayComparisonSales, change: todaySalesChange, previousLabel: "Yesterday same time" },
-            { title: "MONTH TO DATE", current: monthComparisonSales, previous: previousMonthComparisonSales, change: monthSalesChange, previousLabel: "Previous month same period" },
-          ].map((item) => <div key={item.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 17, boxShadow: "0 8px 24px rgba(31,45,80,.05)" }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: "#64748b", letterSpacing: 1 }}>{item.title}</div><div style={{ fontSize: 25, fontWeight: 900, color: "#172554", margin: "7px 0 3px" }}>{formatCurrency(item.current)}</div><div style={{ fontSize: 12, color: "#64748b" }}>{item.previousLabel}: {formatCurrency(item.previous)}</div>
-            <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, borderRadius: 999, padding: "5px 10px", background: item.change === null ? "#f1f5f9" : item.change >= 0 ? "#e8f8ef" : "#fff0f0", color: item.change === null ? "#64748b" : item.change >= 0 ? "#15803d" : "#b91c1c", fontSize: 12, fontWeight: 800 }}>{item.change === null ? "No previous sales to compare" : (item.change >= 0 ? "▲ " : "▼ ") + Math.abs(item.change).toFixed(1) + "% " + (item.change >= 0 ? "up" : "down")}</div>
-          </div>)}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20, marginTop: 20 }}>
-          {[
-            { title: "Today vs Yesterday", left: "Yesterday", right: "Today", a: yesterdayComparisonSales, b: todayComparisonSales },
-            { title: "Previous Month vs This Month", left: "Previous month", right: "This month", a: previousMonthComparisonSales, b: monthComparisonSales },
-          ].map((chart) => <div key={chart.title} style={{ background: "#fff", border: "1px solid #e7eaf2", borderRadius: 16, padding: 16 }}>
-            <strong style={{ color: "#172554", fontSize: 14 }}>{chart.title}</strong>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, alignItems: "end", height: 142, marginTop: 14, borderBottom: "1px solid #e2e8f0", padding: "0 8px" }}>
-              {[{ label: chart.left, value: chart.a, color: "#9aa8c7" }, { label: chart.right, value: chart.b, color: "#6D4DFF" }].map((bar) => <div key={bar.label} style={{ display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", height: "100%", gap: 5 }}>
-                <b style={{ fontSize: 11, color: "#334155" }}>{formatCurrency(bar.value)}</b><div title={bar.label + ": " + formatCurrency(bar.value)} style={{ width: "min(72px, 70%)", height: Math.max(4, (Math.max(0, bar.value) / comparisonMax) * 88) + "%", minHeight: 4, borderRadius: "9px 9px 2px 2px", background: bar.color, transition: "height .35s ease" }} /><span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>{bar.label}</span>
-              </div>)}
-            </div>
-          </div>)}
-        </div>
-        <div style={{ marginTop: 20, padding: 18, border: "1px solid #e5eaf5", borderRadius: 18, background: "linear-gradient(145deg,#ffffff,#f6f8ff)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <div><strong style={{ color: "#172554", fontSize: 15 }}>Three-Month Daily Sales Comparison</strong><div style={{ color: "#64748b", fontSize: 11, marginTop: 3 }}>Daily net POS sales • this month vs previous two months</div></div>
-            <span style={{ color: "#3155a4", fontSize: 11, fontWeight: 800 }}>● ACTUAL SALES</span>
-          </div>
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 0 4px" }}>
-            {threeMonthSeries.map((month) => <span key={month.key} style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#475569", fontSize: 11, fontWeight: 700 }}><i style={{ display: "inline-block", width: 19, height: 4, borderRadius: 4, background: month.color }} />{month.name} · {formatCurrency(month.total)}</span>)}
-          </div>
-          <svg viewBox="0 0 1000 280" role="img" aria-label="Three smooth daily sales lines comparing this month, last month and two months ago" style={{ display: "block", width: "100%", height: "auto", marginTop: 10, overflow: "visible" }}>
-            <defs>
-              <filter id="ncsOwnerSalesGlow" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="3.5" /></filter>
-            </defs>
-            {[0,1,2,3].map((line) => <g key={line}><line x1="28" x2="978" y1={24 + line * 68} y2={24 + line * 68} stroke="#e7ecf5" strokeDasharray="4 8" /><text x="4" y={28 + line * 68} fill="#94a3b8" fontSize="12">{formatCurrency(threeMonthMax * (3 - line) / 3).replace(".00","")}</text></g>)}
-            {threeMonthSeries.map((month) => <g key={month.key}>
-              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".16" filter="url(#ncsOwnerSalesGlow)" />
-              <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-              {month.points.filter((point) => point.day === 1 || point.day === month.points.length || point.day % 5 === 0).map((point) => <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - Math.max(0, point.amount) / threeMonthMax * 190} r="4.5" fill="#fff" stroke={month.color} strokeWidth="2.5"><title>{month.name}, day {point.day}: {formatCurrency(point.amount)}</title></circle>)}
-            </g>)}
-            {[1,5,10,15,20,25,30,31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="270" textAnchor="middle" fill="#64748b" fontSize="12">{day}</text>)}
-          </svg>
-        </div>
-        <p style={{ margin: "14px 0 0", color: "#64748b", fontSize: 11 }}>Completed POS bills minus completed refunds, plus exchange settlement differences. Today and month figures are compared only up to the same elapsed time. No forecast or estimated sales are included.</p>
-      </section>
+      
 
-      <section className="analyticsGrid">
-        <article className="panel salesTrendPanel">
-          <div className="sectionHeader">
-            <div>
-              <span>POS PERFORMANCE</span>
-              <h2>Sales Trend</h2>
-            </div>
-
-            <span className="ncsThreeMonthBadge">90-DAY COMPARISON</span>
-          </div>
-
-          <div className="ncsSalesTrendPro ncsThreeMonthSalesPro">
-            <div className="ncsSalesTrendSummary">
-              {threeMonthSeries.map((month) => (
-                <div key={month.key} style={{ borderTop: `3px solid ${month.color}` }}>
-                  <span>{month.name.toUpperCase()} • {month.shortLabel.toUpperCase()}</span>
-                  <strong>{formatCurrency(month.total)}</strong>
-                </div>
-              ))}
-            </div>
-            <div className="ncsThreeMonthChartHeading">
-              <div><strong>Daily sales rhythm</strong><span>Same day-of-month alignment • net POS sales</span></div>
-              <span className="ncsThreeMonthLive"><i /> ACTUAL BILLING DATA</span>
-            </div>
-            <div className="ncsThreeMonthChart">
-              <div className="ncsThreeMonthYAxis" aria-hidden="true">
-                {[3, 2, 1, 0].map((level) => <span key={level}>{formatCurrency(threeMonthMax * level / 3).replace(".00", "")}</span>)}
-              </div>
-              <svg viewBox="0 0 960 270" role="img" aria-label="Three smooth daily net sales lines comparing this month, last month and two months ago" preserveAspectRatio="none">
-                <defs>
-                  <linearGradient id="ncsThreeMonthBlueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2563EB" stopOpacity=".16" /><stop offset="100%" stopColor="#2563EB" stopOpacity="0" /></linearGradient>
-                  <filter id="ncsThreeMonthGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" /></filter>
-                </defs>
-                {[42, 105, 168, 232].map((y) => <line key={y} x1="34" x2="934" y1={y} y2={y} stroke="#dbe5f2" strokeDasharray="3 8" />)}
-                {[1, 5, 10, 15, 20, 25, 31].map((day) => <text key={day} x={34 + ((day - 1) / 30) * 900} y="258" textAnchor="middle" fill="#7b8ba4" fontSize="11">{day}</text>)}
-                {threeMonthSeries[0].points.length > 1 && <path d={`${threeMonthPath(threeMonthSeries[0].points)} L 934 232 L 34 232 Z`} fill="url(#ncsThreeMonthBlueFill)" />}
-                {threeMonthSeries.map((month) => (
-                  <g key={month.key}>
-                    <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" opacity=".2" filter="url(#ncsThreeMonthGlow)" />
-                    <path d={threeMonthPath(month.points)} fill="none" stroke={month.color} strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
-                    {month.points.filter((point) => [1, 7, 14, 21, 28].includes(point.day)).map((point) => (
-                      <circle key={point.day} cx={34 + ((point.day - 1) / 30) * 900} cy={232 - (Math.max(0, point.amount) / threeMonthMax) * 190} r="4.2" fill="#fff" stroke={month.color} strokeWidth="2.5">
-                        <title>{month.label}, day {point.day}: {formatCurrency(point.amount)}</title>
-                      </circle>
-                    ))}
-                  </g>
-                ))}
-              </svg>
-            </div>
-            <div className="ncsThreeMonthLegend">
-              {threeMonthSeries.map((month) => <span key={month.key}><i style={{ background: month.color, boxShadow: `0 0 10px ${month.glow}` }} />{month.name} <b>{formatCurrency(month.total)}</b></span>)}
-            </div>
-            <p className="ncsThreeMonthNote">Each line uses actual completed POS sales, less completed refunds, plus exchange collection/refund differences. The current month shows month-to-date; previous months show their full month. No estimates are added.</p>
-          </div>
-        </article>
-
+      <section className="analyticsGrid ncsAlertsOnly">
         <article className="panel alertPanel">
           <div className="sectionHeader">
             <div>
@@ -5888,28 +6007,30 @@ export default function AdminDashboardPage() {
             0 8px 20px rgba(10, 46, 115, 0.055);
         }
 
+        .executivePulseMetric::before,
         .executivePulseMetric::after {
-          content: "";
-          position: absolute;
-          right: -26px;
-          bottom: -36px;
-          width: 90px;
-          height: 90px;
-          border-radius: 50%;
-          background: rgba(10, 46, 115, 0.045);
+          content: none !important;
+          display: none !important;
+          animation: none !important;
         }
 
-        .executivePulseMetric.profit::after {
-          background: rgba(18, 183, 106, 0.10);
+        .executivePulseMetric {
+          min-height: 112px;
+          padding: 17px 18px;
+          border-radius: 16px;
+          border: 1px solid rgba(212,175,55,.30);
+          background: linear-gradient(145deg,#12366f 0%,#1b5885 100%);
+          box-shadow: 0 10px 25px rgba(10,35,82,.12);
+          transition: transform .2s ease, box-shadow .2s ease;
         }
-
-        .executivePulseMetric.money::after {
-          background: rgba(212, 175, 55, 0.13);
+        .executivePulseMetric:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 16px 32px rgba(10,35,82,.17);
         }
-
-        .executivePulseMetric.attention::after {
-          background: rgba(247, 144, 9, 0.10);
-        }
+        .executivePulseMetric span { color:#f6d778; font-size:9px; letter-spacing:.8px; }
+        .executivePulseMetric strong { color:#fff; font-size:clamp(20px,1.7vw,25px); }
+        .executivePulseMetric small { color:rgba(255,255,255,.78); font-size:9px; line-height:1.4; }
+        .executivePulseMetric.profit strong { color:#a8f2d0; }
 
         .executivePulseMetric.attention.active {
           border-color: rgba(240, 68, 56, 0.22);
@@ -8052,15 +8173,7 @@ function BusinessKpi({
 }: BusinessKpiProps) {
   return (
     <article className={`businessKpi ${tone}`}>
-      <div className="businessKpiMotion" aria-hidden="true">
-        <span>₹</span>
-        <span>₹</span>
-        <span>₹</span>
-      </div>
-
-      <div className="businessKpiPulse" aria-hidden="true" />
-
-      <div className="businessKpiIcon">{icon}</div>
+      <div className="businessKpiIcon" aria-hidden="true">{icon}</div>
       <div>
         <span>{label}</span>
         <strong>{value}</strong>
@@ -8072,19 +8185,32 @@ function BusinessKpi({
           position: relative;
           min-width: 0;
           min-height: 124px;
-          display: grid;
-          grid-template-columns: 48px minmax(0, 1fr);
-          align-items: center;
-          gap: 12px;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+          gap: 7px;
           overflow: hidden;
           padding: 17px;
           border: 1px solid rgba(212, 175, 55, 0.3);
           border-radius: 18px;
           color: #ffffff;
           box-shadow: 0 12px 28px rgba(3, 21, 63, 0.14);
-          animation: cardEnter 0.55s ease both;
+          animation: none;
         }
 
+        .businessKpi {
+          min-height: 132px;
+          border-radius: 18px;
+          background: linear-gradient(145deg,#12366f 0%,#1a5684 100%);
+          border: 1px solid rgba(212,175,55,.34);
+          box-shadow: 0 10px 25px rgba(10,35,82,.12);
+          transition: transform .2s ease, box-shadow .2s ease;
+        }
+        .businessKpi:hover { transform: translateY(-3px); box-shadow: 0 16px 32px rgba(10,35,82,.17); }
+        .businessKpiIcon { background: rgba(255,255,255,.12); border-color: rgba(212,175,55,.5); }
+        .businessKpi small { font-size: 10px; line-height: 1.45; color: rgba(255,255,255,.78); }
+        .businessKpi strong { font-size: clamp(20px,1.8vw,25px); letter-spacing: -.4px; }
         .businessKpi.blue {
           background:
             radial-gradient(circle at 88% 5%, rgba(255,255,255,.22), transparent 28%),
@@ -8109,68 +8235,25 @@ function BusinessKpi({
             linear-gradient(135deg, #E950A5 0%, #FF6B6B 52%, #F29B30 100%);
         }
 
-        .businessKpiMotion {
-          position: absolute;
-          z-index: 0;
-          inset: 0;
-          overflow: hidden;
-          pointer-events: none;
-        }
-
-        .businessKpiMotion span {
-          position: absolute;
-          bottom: -28px;
-          color: rgba(212, 175, 55, 0.13);
-          font-size: 30px;
-          font-weight: 950;
-          animation: kpiMoneyRise 7s linear infinite;
-        }
-
-        .businessKpiMotion span:nth-child(1) {
-          left: 9%;
-          animation-delay: -1.2s;
-        }
-
-        .businessKpiMotion span:nth-child(2) {
-          left: 58%;
-          animation-delay: -3.8s;
-          font-size: 22px;
-        }
-
-        .businessKpiMotion span:nth-child(3) {
-          left: 84%;
-          animation-delay: -5.6s;
-          font-size: 38px;
-        }
-
-        .businessKpiPulse {
-          position: absolute;
-          right: 22px;
-          bottom: 18px;
-          width: 44px;
-          height: 44px;
-          border: 2px solid rgba(212, 175, 55, 0.35);
-          border-radius: 50%;
-          animation: kpiPulseRing 2.8s ease-out infinite;
-        }
+        .businessKpiMotion,
+        .businessKpiPulse { display: none !important; }
 
         .businessKpi > div:not(.businessKpiMotion):not(.businessKpiPulse) {
           position: relative;
           z-index: 2;
         }
 
+        .businessKpi::after { content: none !important; display: none !important; }
+
+        .businessKpi::before,
         .businessKpi::after {
-          content: "";
-          position: absolute;
-          width: 130px;
-          height: 130px;
-          top: -80px;
-          right: -35px;
-          border-radius: 50%;
-          background: rgba(212, 175, 55, 0.2);
+          content: none !important;
+          display: none !important;
+          animation: none !important;
         }
 
         .businessKpiIcon {
+          display: none !important;
           width: 46px;
           height: 46px;
           display: grid;
@@ -8183,6 +8266,13 @@ function BusinessKpi({
           font-weight: 950;
         }
 
+        .businessKpi > div:last-of-type {
+          position: relative;
+          z-index: 2;
+          width: 100%;
+          min-width: 0;
+        }
+
         span,
         strong,
         small {
@@ -8190,13 +8280,13 @@ function BusinessKpi({
         }
 
         span {
-          width: fit-content;
-          padding: 4px 8px;
-          border: 1px solid rgba(255,255,255,.35);
-          border-radius: 999px;
-          background: rgba(255,255,255,.16);
+          width: auto;
+          padding: 0;
+          border: 0;
+          border-radius: 0;
+          background: transparent;
           color: #ffffff;
-          font-size: 9px;
+          font-size: 10px;
           font-weight: 950;
           letter-spacing: 0.8px;
           text-transform: uppercase;
@@ -8207,7 +8297,7 @@ function BusinessKpi({
           margin-top: 6px;
           overflow: hidden;
           color: #ffffff;
-          font-size: clamp(21px, 2.2vw, 27px);
+          font-size: clamp(22px, 2vw, 28px);
           font-weight: 950;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -8216,7 +8306,7 @@ function BusinessKpi({
         small {
           margin-top: 5px;
           color: rgba(255, 255, 255, 0.64);
-          font-size: 7px;
+          font-size: 10px;
         }
 
         @keyframes cardEnter {
@@ -8665,6 +8755,32 @@ function AlertRow({
           color: ${GOLD};
           font-size: 10px;
         }
+
+        /* Active dashboard KPI cards: readable high-contrast owner view */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric {
+          background:linear-gradient(145deg,#12366f 0%,#1b5885 100%) !important;
+          border:1px solid rgba(212,175,55,.30) !important;
+          border-left:1px solid rgba(212,175,55,.30) !important;
+          border-radius:18px !important;
+          box-shadow:0 10px 24px rgba(10,35,82,.10) !important;
+          padding:18px !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::after {
+          content:none !important;display:none !important;animation:none !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span {
+          color:#f8dc83 !important;background:transparent !important;border:0 !important;padding:0 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong {
+          color:#fff !important;background:transparent !important;border:0 !important;padding:0 !important;font-weight:950 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit strong {color:#8ff0c5 !important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small {
+          color:rgba(255,255,255,.86) !important;background:transparent !important;border:0 !important;padding:0 !important;
+        }
       `}</style>
     </Link>
   );
@@ -8754,7 +8870,44 @@ function VisitorMetric({
         .dashboardPage.ncsAdvancedDashboard .executivePulseStrip{margin:0!important;border:1px solid #e3e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 4px 15px rgba(20,42,82,.04)!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead,.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{border-radius:0!important;box-shadow:none!important;border:0!important;border-right:1px solid #edf0f5!important;background:#fff!important;padding:16px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead{background:#0a2e73!important}.dashboardPage.ncsAdvancedDashboard .executivePulseLead span,.dashboardPage.ncsAdvancedDashboard .executivePulseLead strong,.dashboardPage.ncsAdvancedDashboard .executivePulseLead small{color:#fff!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric span{color:#7b62bd!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{color:#172b4d!important}.dashboardPage.ncsAdvancedDashboard .primaryKpis{gap:12px!important}.dashboardPage.ncsAdvancedDashboard :global(.businessKpi){min-height:118px!important;border-radius:15px!important;box-shadow:0 8px 20px rgba(20,42,82,.09)!important}.dashboardPage.ncsAdvancedDashboard .panel,.dashboardPage.ncsAdvancedDashboard .todayOwnerProfitPanel,.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel,.dashboardPage.ncsAdvancedDashboard .googleBusinessPanel,.dashboardPage.ncsAdvancedDashboard .quickActionsPanel,.dashboardPage.ncsAdvancedDashboard .visitorSummaryPanel{border:1px solid #e3e9f2!important;border-radius:15px!important;background:#fff!important;box-shadow:0 5px 18px rgba(20,42,82,.045)!important;color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .sectionHeader h2,.dashboardPage.ncsAdvancedDashboard .todayProfitHeader h2{color:#172b4d!important}.dashboardPage.ncsAdvancedDashboard .sectionHeader span,.dashboardPage.ncsAdvancedDashboard .todayProfitHeader span{color:#9a751d!important}.dashboardPage.ncsAdvancedDashboard .compactRow,.dashboardPage.ncsAdvancedDashboard .miniKpi,.dashboardPage.ncsAdvancedDashboard .todayProfitMetric,.dashboardPage.ncsAdvancedDashboard .profitMetricCard{border:1px solid #e9edf4!important;border-radius:10px!important;background:#f8f9fc!important;color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .compactRow strong,.dashboardPage.ncsAdvancedDashboard .miniKpi strong,.dashboardPage.ncsAdvancedDashboard .todayProfitMetric strong{color:#1b2d4c!important}.dashboardPage.ncsAdvancedDashboard .trendChart,.dashboardPage.ncsAdvancedDashboard .salesCandleStage{background:#f7f9fd!important;border:1px solid #e8edf5!important;border-radius:12px!important}
         @media(max-width:1050px){.ncsOwnerHeader{flex-wrap:wrap}.ncsHeaderStatus{order:3;width:100%}.ncsModuleGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.ncsWelcomePanel{grid-template-columns:minmax(0,1fr) 190px}}
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard{padding:11px!important;gap:15px!important}.ncsOwnerHeader{padding:12px;gap:10px}.ncsBrandLockup{min-width:0}.ncsHeaderActions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ncsHeaderActions button,.ncsHeaderActions a{width:100%;box-sizing:border-box}.ncsWelcomePanel{grid-template-columns:1fr;padding:22px 18px;min-height:0}.ncsWelcomeAccent{display:none}.ncsWelcomeCopy h1{font-size:29px}.ncsWelcomeFacts{gap:7px}.ncsWelcomeFacts span{flex:1;min-width:110px}.ncsWelcomeFacts strong{font-size:14px}.ncsSectionHeading h2{font-size:19px}.ncsModuleGrid{grid-template-columns:1fr;gap:8px}.ncsModuleCard{min-height:76px;padding:12px}.dashboardPage.ncsAdvancedDashboard .executivePulseStrip{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardPage.ncsAdvancedDashboard .primaryKpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.dashboardPage.ncsAdvancedDashboard .analyticsGrid,.dashboardPage.ncsAdvancedDashboard .detailGrid,.dashboardPage.ncsAdvancedDashboard .commerceGrid{grid-template-columns:1fr!important}}
-      `}</style>
+        /* Final contrast override for the six dashboard headline metrics */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders {
+          background:linear-gradient(145deg,#12366f 0%,#1b5885 100%) !important;
+          border:1px solid rgba(212,175,55,.30) !important;
+          border-left:1px solid rgba(212,175,55,.30) !important;
+          box-shadow:0 10px 24px rgba(10,35,82,.10) !important;
+          padding-left:18px !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric *::after {
+          content:none !important;display:none !important;
+          background-image:none !important;box-shadow:none !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span {
+          color:#f8dc83 !important;background:transparent !important;
+          border:0 !important;padding:0 !important;text-shadow:none !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong {
+          color:#ffffff !important;background:transparent !important;
+          border:0 !important;padding:0 !important;text-shadow:0 1px 2px rgba(0,0,0,.15) !important;
+          font-weight:950 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit strong {
+          color:#8ff0c5 !important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small {
+          color:rgba(255,255,255,.84) !important;background:transparent !important;
+          border:0 !important;padding:0 !important;
+        }
+      `}
+</style>
     </div>
   );
 }
@@ -11075,8 +11228,167 @@ function EmptyState({
         .dashboardPage.ncsAdvancedDashboard .ncsTrendDot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#315bd4}
         @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendPro{padding:11px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary{gap:6px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div{padding:9px 7px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span{font-size:8px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart{grid-template-columns:64px minmax(0,1fr)}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendChart svg{height:205px}.dashboardPage.ncsAdvancedDashboard .ncsSalesTrendFooter{font-size:9px}}
 
+        /* PREMIUM COLOR SYSTEM — executive KPI, profit intelligence and quick actions */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric{
+          border:1px solid rgba(255,255,255,.24)!important;
+          border-radius:18px!important;
+          box-shadow:0 12px 28px rgba(15,35,75,.16),inset 0 1px 0 rgba(255,255,255,.22)!important;
+          transition:transform .2s ease,box-shadow .2s ease!important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:hover{
+          transform:translateY(-3px)!important;
+          box-shadow:0 18px 34px rgba(15,35,75,.22),inset 0 1px 0 rgba(255,255,255,.25)!important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:not(.profit):not(.money):not(.receivable):not(.payable):not(.orders):not(.attention){background:linear-gradient(135deg,#123b86 0%,#2563c9 58%,#4f8ef0 100%)!important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit{background:linear-gradient(135deg,#075b49 0%,#07866b 58%,#29b58b 100%)!important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money{background:linear-gradient(135deg,#80500d 0%,#b77b19 55%,#e3b64e 100%)!important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable{background:linear-gradient(135deg,#84264f 0%,#b83c70 58%,#e66e9d 100%)!important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable{background:linear-gradient(135deg,#873b1c 0%,#b85b2d 58%,#e58a4c 100%)!important}
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders{background:linear-gradient(135deg,#40317e 0%,#6650b5 58%,#927ce3 100%)!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel{
+          background:linear-gradient(135deg,#f7f9ff 0%,#f4fbf8 52%,#fff9ed 100%)!important;
+          border:1px solid #dfe7f3!important;
+          box-shadow:0 16px 36px rgba(30,55,95,.09)!important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitHeader h2{color:#142b55!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitHeader>div>span{color:#526b96!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitSubtitle{color:#64748b!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard{
+          position:relative!important;overflow:hidden!important;isolation:isolate!important;
+          min-height:118px!important;padding:18px!important;border:1px solid transparent!important;
+          border-radius:17px!important;box-shadow:0 9px 22px rgba(35,55,90,.08)!important;
+          transition:transform .2s ease,box-shadow .2s ease!important;
+        }
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:hover{transform:translateY(-3px)!important;box-shadow:0 15px 28px rgba(35,55,90,.13)!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(1){background:linear-gradient(135deg,#e8f0ff,#f8fbff)!important;border-color:#cbdcff!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(2){background:linear-gradient(135deg,#def7ec,#f5fff9)!important;border-color:#b7e9d1!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(3){background:linear-gradient(135deg,#fff3d9,#fffbf0)!important;border-color:#f2dfae!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(4){background:linear-gradient(135deg,#ffe8ed,#fff7f8)!important;border-color:#f4c7d1!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard:nth-child(5){background:linear-gradient(135deg,#e5f2f7,#f7fcff)!important;border-color:#c5e0ea!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard span{color:#52627d!important;font-weight:850!important;letter-spacing:.8px!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard strong{color:#172b4d!important;font-size:clamp(20px,1.8vw,27px)!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard small{color:#64748b!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard.highlight{background:linear-gradient(135deg,#d9f5e8,#f3fff8)!important;border-color:#a9dfc4!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard.warning{background:linear-gradient(135deg,#ffe6e9,#fff6f6)!important;border-color:#f0c0c7!important}
+        .dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitOpenButton{background:linear-gradient(135deg,#0a2e73,#2464bd)!important;box-shadow:0 7px 17px rgba(10,46,115,.2)!important}
+        .dashboardPage.ncsAdvancedDashboard .quickActionsPanel{background:linear-gradient(145deg,#f7f9ff,#fff)!important;border:1px solid #e0e7f2!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction){
+          min-height:116px!important;border-radius:18px!important;
+          box-shadow:0 8px 18px rgba(25,45,80,.07)!important;
+          transition:transform .2s ease,box-shadow .2s ease!important;
+        }
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:hover){transform:translateY(-4px)!important;box-shadow:0 15px 26px rgba(25,45,80,.13)!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+1)){background:linear-gradient(135deg,#e7edff,#f7f9ff)!important;border-color:#cbd7ff!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+2)){background:linear-gradient(135deg,#def6e9,#f5fff8)!important;border-color:#bce8ce!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+3)){background:linear-gradient(135deg,#fff0d9,#fffaf1)!important;border-color:#f0ddb8!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+4)){background:linear-gradient(135deg,#ffe8ef,#fff7fa)!important;border-color:#f1cad8!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+5)){background:linear-gradient(135deg,#e2f3f7,#f5fcff)!important;border-color:#c3e2e9!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+6)){background:linear-gradient(135deg,#eee9ff,#faf8ff)!important;border-color:#d8cdf8!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+7)){background:linear-gradient(135deg,#ffebe2,#fff8f4)!important;border-color:#f2d0bf!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickAction:nth-child(8n+8)){background:linear-gradient(135deg,#e5f4e9,#f8fff9)!important;border-color:#c8e5ce!important}
+        .dashboardPage.ncsAdvancedDashboard :global(.quickActionIcon){box-shadow:0 6px 14px rgba(20,35,70,.12)!important}
+        @media(max-width:680px){.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard{min-height:102px!important;padding:13px!important}.dashboardPage.ncsAdvancedDashboard .profitIntelligencePanel .profitMetricCard strong{font-size:19px!important}}
+
+        /* NCS dashboard visual polish: remove oversized decorative blobs and give every KPI a distinct identity. */
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { position:relative!important; overflow:hidden!important; min-width:0!important; border:1px solid rgba(255,255,255,.8)!important; border-radius:14px!important; padding:16px!important; box-shadow:0 10px 24px rgba(25,45,90,.10)!important; isolation:isolate!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { position:relative!important; z-index:1!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric span { color:rgba(255,255,255,.82)!important; font-size:9px!important; letter-spacing:1.1px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong { color:#fff!important; font-size:clamp(18px,1.55vw,25px)!important; line-height:1.2!important; overflow-wrap:anywhere!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric small { color:rgba(255,255,255,.82)!important; font-size:10px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:not(.profit):not(.money):not(.receivable):not(.payable):not(.orders):not(.attention) { background:linear-gradient(135deg,#174a9b,#3979d7)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.profit { background:linear-gradient(135deg,#087c62,#20b58b)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.money { background:linear-gradient(135deg,#98621b,#d7a63d)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.receivable { background:linear-gradient(135deg,#a33c70,#df6797)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.payable { background:linear-gradient(135deg,#9a4b25,#d77b43)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.orders { background:linear-gradient(135deg,#4b3b9c,#8069dc)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention { background:linear-gradient(135deg,#34465f,#60758f)!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric.attention.active { background:linear-gradient(135deg,#a52f35,#e15a55)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard { position:relative!important; overflow:hidden!important; border-width:1px!important; border-left-width:5px!important; box-shadow:0 8px 22px rgba(25,45,90,.07)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales { background:linear-gradient(120deg,#eef4ff,#fff)!important; border-left-color:#315bd4!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock { background:linear-gradient(120deg,#e9faf3,#fff)!important; border-left-color:#149b70!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers { background:linear-gradient(120deg,#fff0f6,#fff)!important; border-left-color:#d64c87!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance { background:linear-gradient(120deg,#fff7e8,#fff)!important; border-left-color:#d39a28!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit { background:linear-gradient(120deg,#e8f8fa,#fff)!important; border-left-color:#1594a0!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline { background:linear-gradient(120deg,#f2efff,#fff)!important; border-left-color:#7656ca!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleSales .ncsModuleIcon { background:#dce8ff!important;color:#174a9b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleStock .ncsModuleIcon { background:#d4f4e6!important;color:#087c62!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleCustomers .ncsModuleIcon { background:#ffe0ec!important;color:#a33c70!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleFinance .ncsModuleIcon { background:#ffedc8!important;color:#98621b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleProfit .ncsModuleIcon { background:#d9f1f4!important;color:#087e8b!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsModuleCard.moduleOnline .ncsModuleIcon { background:#e6dfff!important;color:#6044b1!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { border-radius:16px!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>*:after { width:6px!important; }
+        @media(max-width:760px){.dashboardPage.ncsAdvancedDashboard .executivePulseMetric{min-height:88px!important;padding:12px!important}.dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong{font-size:17px!important}}
+/* NCS dashboard refinement: calmer spacing, readable charts, no oversized circles. */
+        .dashboardPage.ncsAdvancedDashboard { gap:26px!important; padding:28px clamp(16px,2.2vw,36px) 42px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixRing,
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixAxis,
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixCorePulse { display:none!important; animation:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsMatrixField { min-height:300px!important; margin:8px 0 4px!important; border-radius:22px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseStrip { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:14px!important; padding:16px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { min-height:112px!important; border-radius:16px!important; padding:17px 18px!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::before,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric::after { content:none!important; display:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric strong { display:block!important; margin:9px 0 5px!important; font-size:clamp(19px,1.65vw,27px)!important; letter-spacing:-.45px!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:16px!important; }
+        .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { min-width:0!important; min-height:118px!important; border-radius:18px!important; padding:18px!important; }
+        .dashboardPage.ncsAdvancedDashboard .analyticsGrid { grid-template-columns:minmax(0,1.8fr) minmax(280px,.8fr)!important; gap:18px!important; align-items:stretch!important; }
+        .dashboardPage.ncsAdvancedDashboard .analyticsGrid .panel { min-width:0!important; min-height:360px!important; padding:22px!important; border-radius:20px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary { display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:12px!important; margin:14px 0 18px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div { min-width:0!important; padding:13px 14px!important; border-radius:12px!important; background:rgba(255,255,255,.075)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary span { display:block!important; white-space:normal!important; line-height:1.45!important; font-size:9px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary strong { display:block!important; margin-top:7px!important; font-size:clamp(14px,1.2vw,19px)!important; overflow-wrap:anywhere!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading { display:flex!important; align-items:center!important; justify-content:space-between!important; flex-wrap:wrap!important; gap:10px!important; margin:8px 0 14px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading>div { display:grid!important; gap:5px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChartHeading>div span { display:block!important; line-height:1.5!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthChart { min-height:250px!important; margin-top:10px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsThreeMonthYAxis span { white-space:nowrap!important; font-size:10px!important; }
+        .dashboardPage.ncsAdvancedDashboard .panel,.dashboardPage.ncsAdvancedDashboard .primaryKpis>*,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { transition:transform .2s ease,box-shadow .2s ease!important; }
+        .dashboardPage.ncsAdvancedDashboard .panel:hover,.dashboardPage.ncsAdvancedDashboard .primaryKpis>*:hover,
+        .dashboardPage.ncsAdvancedDashboard .executivePulseMetric:hover { transform:translateY(-2px)!important; box-shadow:0 16px 34px rgba(24,48,96,.10)!important; }
+        @media(max-width:1180px){
+          .dashboardPage.ncsAdvancedDashboard .executivePulseStrip,.dashboardPage.ncsAdvancedDashboard .primaryKpis { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+          .dashboardPage.ncsAdvancedDashboard .analyticsGrid { grid-template-columns:1fr!important; }
+        }
+        @media(max-width:640px){
+          .dashboardPage.ncsAdvancedDashboard { padding:14px 10px 26px!important; gap:16px!important; }
+          .dashboardPage.ncsAdvancedDashboard .executivePulseStrip,.dashboardPage.ncsAdvancedDashboard .primaryKpis { grid-template-columns:1fr 1fr!important; gap:9px!important; padding:10px!important; }
+          .dashboardPage.ncsAdvancedDashboard .executivePulseMetric { min-height:96px!important; padding:12px!important; }
+          .dashboardPage.ncsAdvancedDashboard .primaryKpis>* { min-height:104px!important; padding:12px!important; }
+          .dashboardPage.ncsAdvancedDashboard .analyticsGrid .panel { padding:14px!important; }
+          .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary { gap:7px!important; }
+          .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary>div { padding:9px!important; }
+          .dashboardPage.ncsAdvancedDashboard .ncsSalesTrendSummary strong { font-size:13px!important; }
+        }
+        @media(prefers-reduced-motion:reduce){
+          .dashboardPage.ncsAdvancedDashboard * { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+        }
+/* Keep the main three-month chart only once; make the alert cards clean and compact. */
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly { grid-template-columns:minmax(0,1fr)!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertPanel { min-height:0!important; padding:22px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:12px!important; }
+        .dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertRow { min-width:0!important; border-radius:15px!important; }
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiPulse,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiMotion,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi::before,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi::after,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiPulse::before,
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpiPulse::after { display:none!important; content:none!important; animation:none!important; }
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi { overflow:hidden!important; border-radius:17px!important; box-shadow:0 9px 24px rgba(25,45,90,.08)!important; }
+        .dashboardPage.ncsAdvancedDashboard .secondaryKpis .businessKpi strong { position:relative!important; z-index:2!important; }
+        @media(max-width:1050px){.dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+        @media(max-width:620px){.dashboardPage.ncsAdvancedDashboard .ncsAlertsOnly .alertList{grid-template-columns:1fr!important}}
+      `}
+
         
-      `}</style>
+        
+        
+
+</style>
     </div>
   );
 }
