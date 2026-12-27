@@ -2572,8 +2572,8 @@ export default function AdminDashboardPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, marginTop: 17 }}>
           {threeMonthSeries.map((month, index) => <div key={month.key} style={{ minWidth: 0, padding: "12px 14px", border: "1px solid #e1e9f4", borderRadius: 14, background: "rgba(255,255,255,.88)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#64748b", fontSize: 10, fontWeight: 850 }}><i style={{ width: 9, height: 9, flex: "0 0 auto", borderRadius: 10, background: month.color, boxShadow: "0 0 0 4px " + month.glow }} />{month.label}</div>
-            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{month.needsVerification ? "Under verification" : formatCurrency(month.total)}</strong>
-            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>{month.needsVerification ? "November invoice reconciliation pending" : "Best day: " + (threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—")}</span>
+            <strong style={{ display: "block", color: "#102d60", fontSize: "clamp(16px,1.7vw,23px)", letterSpacing: -.5, marginTop: 6, overflowWrap: "anywhere" }}>{formatCurrency(month.total)}</strong>
+            <span style={{ display: "block", color: "#8491a5", fontSize: 9, marginTop: 3 }}>{month.needsVerification ? "Imported historical amount · Under verification (excluded from verified comparisons)" : "Best day: " + (threeMonthHighlights[index].day ? "Day " + threeMonthHighlights[index].day + " · " + formatCurrency(threeMonthHighlights[index].amount) : "—")}</span>
           </div>)}
         </div>
         <div style={{ marginTop: 16, padding: "14px 10px 8px", border: "1px solid #e3eaf4", borderRadius: 17, background: "linear-gradient(180deg,#fbfdff,#ffffff)", minWidth: 0 }}>
