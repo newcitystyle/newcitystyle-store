@@ -1268,3 +1268,60 @@ self.addEventListener("message", (event) => {
   }
 
 });
+
+
+// NCS OWNER BILL ALERTS — additive only; keep the existing POS offline cache handlers intact.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
+  if (payload.kind !== "ncs_owner_bill") return;
+
+  const items = Array.isArray(payload.items) ? payload.items : [];
+  const lines = items.slice(0, 5).map((item) =>
+    `${String(item.name || "Item").slice(0, 48)} × ${Number(item.quantity || 0)}`
+  );
+  const profit = payload.profit && typeof payload.profit === "object" ? payload.profit : null;
+  const profitLine = profit
+    ? `Tracked ${Number(profit.amount || 0) < 0 ? "LOSS" : "PROFIT"} ₹${Math.round(Math.abs(Number(profit.amount || 0))).toLocaleString("en-IN")}`
+    : "Profit: cost data not fully tracked";
+  const body = [
+    String(payload.customerName || "Walk-in Customer"),
+    `Bill ₹${Math.round(Number(payload.totalAmount || 0)).toLocaleString("en-IN")}`,
+    `Paid ₹${Math.round(Number(payload.paidAmount || 0)).toLocaleString("en-IN")} • Due ₹${Math.round(Number(payload.dueAmount || 0)).toLocaleString("en-IN")}`,
+    String(payload.paymentMethod || "").toUpperCase(),
+    profitLine,
+    ...lines,
+  ].filter(Boolean).join("  •  ");
+
+  event.waitUntil(self.registration.showNotification(
+    String(payload.title || "NEW CITY STYLE • BILL CONFIRMED"),
+    {
+      body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: `ncs-owner-bill-${String(payload.invoiceNumber || Date.now())}`,
+      renotify: true,
+      requireInteraction: true,
+      silent: false,
+      vibrate: [250, 120, 250, 120, 450],
+      timestamp: Date.now(),
+      data: { url: String(payload.url || "/admin/dashboard") },
+    },
+  ));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  if (!String(event.notification?.tag || "").startsWith("ncs-owner-bill-")) return;
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/admin/dashboard", self.location.origin).href;
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      await client.focus();
+      if ("navigate" in client) await client.navigate(target);
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
+});
