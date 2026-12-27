@@ -105,7 +105,6 @@ export default function NcsOwnerBillNotifications() {
         tag: "ncs-owner-local-display-test",
         requireInteraction: true,
         silent: false,
-        vibrate: [250, 120, 250],
         timestamp: Date.now(),
         data: { url: "/admin/dashboard?owner-local-test=1" },
       });
