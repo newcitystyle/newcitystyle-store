@@ -108,6 +108,12 @@ export async function POST(request: NextRequest) {
     if (deviceError) throw deviceError;
     if (!devices?.length) return NextResponse.json({ ok: true, sent: 0, reason: "No owner phone is subscribed." }, { headers: NO_STORE });
 
+    console.info("NCS_OWNER_BILL_PUSH_VERIFIED", {
+      invoiceNumber: invoice,
+      activeDevices: devices.length,
+      saleId,
+    });
+
     const payload = JSON.stringify({
       kind: "ncs_owner_bill",
       title: "NEW CITY STYLE • BILL CONFIRMED",
@@ -135,7 +141,13 @@ export async function POST(request: NextRequest) {
       }
     }));
     const sent = results.filter((r) => r.status === "fulfilled").length;
-    return NextResponse.json({ ok: true, sent, failed: results.length - sent }, { headers: NO_STORE });
+    const failed = results.length - sent;
+    console.info("NCS_OWNER_BILL_PUSH_DELIVERY", {
+      invoiceNumber: invoice,
+      sent,
+      failed,
+    });
+    return NextResponse.json({ ok: true, sent, failed }, { headers: NO_STORE });
   } catch (error) {
     console.error("NCS owner bill push failed:", error);
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Owner notification failed." }, { status: 500, headers: NO_STORE });
