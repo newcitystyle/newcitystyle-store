@@ -2912,8 +2912,9 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     };
 
     if (!isBrowserOnline()) {
-      setDesignChoicesByVariant(readCachedChoices());
-      return;
+      const cachedChoices = readCachedChoices();
+      setDesignChoicesByVariant(cachedChoices);
+      return cachedChoices;
     }
 
     try {
@@ -3013,9 +3014,12 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       } catch (cacheError) {
         console.info("Unable to cache POS design choices:", cacheError);
       }
+      return next;
     } catch (error) {
       console.info("POS design choices unavailable; using last saved design cache:", error);
-      setDesignChoicesByVariant(readCachedChoices());
+      const cachedChoices = readCachedChoices();
+      setDesignChoicesByVariant(cachedChoices);
+      return cachedChoices;
     }
   }, []);
 
@@ -5798,6 +5802,38 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     );
   }
 
+  function updateItemMrp(itemKey: string, rawMrp: number) {
+    const nextMrp = Math.max(0, toNumber(rawMrp));
+
+    setCartItems((currentItems) =>
+      currentItems.map((item) => {
+        if (item.key !== itemKey) return item;
+
+        const nextSellingPrice = Math.min(
+          Math.max(0, toNumber(item.price)),
+          nextMrp,
+        );
+        const nextDiscountPercent =
+          nextMrp > 0
+            ? ((nextMrp - nextSellingPrice) / nextMrp) * 100
+            : 0;
+        const purchaseCost = item.isQuickItem
+          ? {}
+          : resolvePosPurchaseCost(item, nextMrp);
+
+        return {
+          ...item,
+          mrp: Number(nextMrp.toFixed(2)),
+          price: Number(nextSellingPrice.toFixed(2)),
+          discountPercent: Number(
+            Math.max(0, nextDiscountPercent).toFixed(2),
+          ),
+          ...purchaseCost,
+        };
+      }),
+    );
+  }
+
   function updateItemSellingPrice(
     itemKey: string,
     rawSellingPrice: number
@@ -6502,6 +6538,28 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     return true;
   }
 
+  async function addScannedProductWithDesignCheck(product: PosProduct) {
+    if (product.variantId && !product.isQuickItem) {
+      let choices =
+        designChoicesByVariant[String(product.variantId)] || [];
+
+      // A barcode can be scanned immediately after POS opens. Ensure the
+      // design/photo mappings have finished loading before deciding to add
+      // the common-barcode variant directly to the bill.
+      if (choices.length === 0) {
+        const loadedChoices = await loadDesignChoices();
+        choices = loadedChoices[String(product.variantId)] || [];
+      }
+
+      if (choices.length > 0) {
+        setDesignPickerProduct(product);
+        return;
+      }
+    }
+
+    addPhysicalPieceWithTagMrp(product);
+  }
+
   function handleSearchSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
@@ -6526,12 +6584,12 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     );
 
     if (exactProduct) {
-      addPhysicalPieceWithTagMrp(exactProduct);
+      void addScannedProductWithDesignCheck(exactProduct);
       return;
     }
 
     if (filteredProducts.length === 1) {
-      addPhysicalPieceWithTagMrp(filteredProducts[0]);
+      void addScannedProductWithDesignCheck(filteredProducts[0]);
       return;
     }
 
@@ -10952,10 +11010,30 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
                     </div>
                   </div>
 
-                  <div className="ncsPosTableMoneyCell">
-                    <span className="ncsPosMobileCellLabel">MRP</span>
-                    <strong>{formatCurrency(item.mrp)}</strong>
-                  </div>
+                  {item.designUnitId ? (
+                    <label className="ncsPosInlineMoneyInput ncsPosEditableMrpField">
+                      <span className="ncsPosMobileCellLabel">MRP • EDIT</span>
+                      <div>
+                        <b>₹</b>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.mrp}
+                          onChange={(event) =>
+                            updateItemMrp(item.key, toNumber(event.target.value))
+                          }
+                          inputMode="decimal"
+                          aria-label={`${item.name} bill MRP`}
+                        />
+                      </div>
+                    </label>
+                  ) : (
+                    <div className="ncsPosTableMoneyCell">
+                      <span className="ncsPosMobileCellLabel">MRP</span>
+                      <strong>{formatCurrency(item.mrp)}</strong>
+                    </div>
+                  )}
 
                   <div className="ncsPosVariantMiniCell">
                     <span className="ncsPosMobileCellLabel">Size</span>
