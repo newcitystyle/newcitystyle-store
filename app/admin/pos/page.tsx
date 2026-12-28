@@ -5809,14 +5809,14 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
       currentItems.map((item) => {
         if (item.key !== itemKey) return item;
 
-        const nextSellingPrice = Math.min(
-          Math.max(0, toNumber(item.price)),
-          nextMrp,
+        // Preserve the existing bill discount and recalculate the selling price
+        // from the newly entered MRP. This avoids an artificial 99% discount.
+        const preservedDiscount = Math.min(
+          100,
+          Math.max(0, toNumber(item.discountPercent)),
         );
-        const nextDiscountPercent =
-          nextMrp > 0
-            ? ((nextMrp - nextSellingPrice) / nextMrp) * 100
-            : 0;
+        const nextSellingPrice =
+          nextMrp * (1 - preservedDiscount / 100);
         const purchaseCost = item.isQuickItem
           ? {}
           : resolvePosPurchaseCost(item, nextMrp);
@@ -5825,9 +5825,7 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
           ...item,
           mrp: Number(nextMrp.toFixed(2)),
           price: Number(nextSellingPrice.toFixed(2)),
-          discountPercent: Number(
-            Math.max(0, nextDiscountPercent).toFixed(2),
-          ),
+          discountPercent: Number(preservedDiscount.toFixed(2)),
           ...purchaseCost,
         };
       }),
