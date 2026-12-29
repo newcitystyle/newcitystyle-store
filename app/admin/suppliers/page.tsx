@@ -181,68 +181,52 @@ export default function SuppliersPage() {
     setLoadError("");
 
     try {
-      // Read all supplier, purchase and payment rows in 1,000-row pages.
+      // Read suppliers, purchases and payments from the same V69 Cloud
+      // account ledger used by Android. This avoids mixing live V69 balances
+      // with stale legacy Supabase table snapshots.
+      const response = await fetch(
+        "/api/ncs-core-cloud/v1/admin/accounts-v69?kind=suppliers",
+        {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        },
+      );
 
-      const supplierRows: Record<string, unknown>[] = [];
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        source?: string;
+        error?: string;
+        suppliers?: SupplierRow[];
+        purchases?: PurchaseRow[];
+        payments?: SupplierPaymentRow[];
+      };
 
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("suppliers").select("*").order("supplier_name", { ascending: true }).range(offset, offset + 999);
-
-        if (error) throw error;
-
-        const batch = data || [];
-
-        supplierRows.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
+      if (!response.ok || payload.ok !== true) {
+        throw new Error(
+          payload.error || `Supplier Cloud read failed (HTTP ${response.status}).`,
+        );
       }
 
-      const purchaseRows: Record<string, unknown>[] = [];
-
-      for (let offset = 0; ; offset += 1000) {
-
-        const { data, error } = await supabase.from("purchases").select("*").order("purchase_date", { ascending: false }).order("created_at", { ascending: false }).range(offset, offset + 999);
-
-        if (error) throw error;
-
-        const batch = data || [];
-
-        purchaseRows.push(...(batch as Record<string, unknown>[]));
-
-        if (batch.length < 1000) break;
-
+      if (
+        !Array.isArray(payload.suppliers) ||
+        !Array.isArray(payload.purchases) ||
+        !Array.isArray(payload.payments)
+      ) {
+        throw new Error("Supplier Cloud returned an incomplete ledger response.");
       }
-
-      const safeSuppliers = supplierRows as unknown as SupplierRow[];
-
-      const safePurchases = (purchaseRows as unknown as PurchaseRow[]).filter((purchase) => !purchase.deleted_at);
 
       setSuppliers(
-        safeSuppliers.filter(
+        payload.suppliers.filter(
           (supplier) => supplier.is_active !== false,
         ),
       );
-      setPurchases(safePurchases);
-
-      const paymentRows: Record<string, unknown>[] = [];
-      let paymentLoadError: string | null = null;
-      for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await supabase.from("supplier_payments").select("*").order("created_at", { ascending: false }).range(offset, offset + 999);
-        if (error) { paymentLoadError = error.message; break; }
-        const batch = data || [];
-        paymentRows.push(...(batch as Record<string, unknown>[]));
-        if (batch.length < 1000) break;
-      }
-      if (paymentLoadError) {
-        console.warn("supplier_payments table could not be loaded:", paymentLoadError);
-        setPayments([]);
-        setPaymentHistoryWarning(`Supplier payment history could not be loaded: ${paymentLoadError}`);
-      } else {
-        setPaymentHistoryWarning("");
-        setPayments(paymentRows as unknown as SupplierPaymentRow[]);
-      }
+      setPurchases(
+        payload.purchases.filter((purchase) => !purchase.deleted_at),
+      );
+      setPayments(payload.payments);
+      setPaymentHistoryWarning("");
     } catch (error) {
       console.error(error);
       setLoadError(
