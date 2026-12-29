@@ -17,7 +17,7 @@ const reply = (value: unknown, status = 200) =>
 
 async function authorized(request: Request): Promise<boolean> {
   if (ownerSessionValid(request)) return true;
-  if (!/^Bearer\\s+\\S+$/i.test(request.headers.get("authorization") || "")) {
+  if (!/^Bearer\s+\S+$/i.test(request.headers.get("authorization") || "")) {
     return false;
   }
   try {
