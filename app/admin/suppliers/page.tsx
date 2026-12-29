@@ -184,13 +184,28 @@ export default function SuppliersPage() {
       // Read suppliers, purchases and payments from the same V69 Cloud
       // account ledger used by Android. This avoids mixing live V69 balances
       // with stale legacy Supabase table snapshots.
+      // Authenticate the browser read with the current Supabase admin
+      // session. The V69 route accepts the verified admin access token.
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError) throw sessionError;
+      if (!session?.access_token) {
+        throw new Error("OWNER_AUTH_REQUIRED: Sign in again to load supplier ledgers.");
+      }
+
       const response = await fetch(
         "/api/ncs-core-cloud/v1/admin/accounts-v69?kind=suppliers",
         {
           method: "GET",
           cache: "no-store",
           credentials: "same-origin",
-          headers: { Accept: "application/json" },
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
         },
       );
 
