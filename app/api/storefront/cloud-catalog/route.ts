@@ -113,7 +113,7 @@ function match(product: Row, category: string, term: string): boolean {
     str(product.name), str(product.brand), cat, sub, gender, str(product.sku),
   ].join(' ').toLowerCase();
   const norm = (value: string) => value.replace(/[^a-z]+/g, ' ').trim();
-  const tokens = (value: string) => new Set(norm(value).split(/\\s+/).filter(Boolean));
+  const tokens = (value: string) => new Set(norm(value).split(/\s+/).filter(Boolean));
   const tags = [...tokens(cat), ...tokens(sub), ...tokens(gender)];
   const male = tags.some((tag) => ['men', 'man', 'mens', 'male', 'gents', 'boys'].includes(tag));
   const female = tags.some((tag) => ['women', 'woman', 'womens', 'female', 'ladies', 'lady', 'girls'].includes(tag));
