@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       return json({ ok: false, error: "JSON_REQUIRED" }, 415);
     }
 
-    const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim() ?? "";
+    const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? "";
     if (token.length < 40 || token.length > 8192) {
       return json({ ok: false, error: "OWNER_AUTH_REQUIRED" }, 401);
     }
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     const fcmToken = clean(body.fcmToken, 4096);
     const deviceName = clean(body.deviceName, 120) || "Universal Pro Android";
 
-    if (fcmToken.length < 40 || /\\s/.test(fcmToken)) {
+    if (fcmToken.length < 40 || /\s/.test(fcmToken)) {
       return json({ ok: false, error: "INVALID_FCM_TOKEN" }, 400);
     }
 
