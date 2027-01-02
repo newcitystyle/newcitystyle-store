@@ -68,7 +68,11 @@ type ProductDesignUnit = {
 type ProductVariantRef = {
   id: number;
   size: string;
+  color: string;
   barcode: string;
+  mrp: number;
+  onlineMrp: number;
+  onlinePrice: number;
   stock: number;
   onlineStockLimit: number | null;
   sellOnline: boolean | null;
@@ -80,6 +84,7 @@ type ProductDesignVariantLink = {
   variantId: number;
   status: "available" | "sold_out" | "hidden";
   mrp: number | null;
+  onlineMrp: number | null;
   onlinePrice: number | null;
   onlineQuantity: number | null;
 };
@@ -668,9 +673,9 @@ export default function ProductPage() {
         { data: designData, error: designError },
         { data: designLinkData, error: designLinkError },
       ] = await Promise.all([
-        supabase.from("product_variants").select("id,size,barcode,stock,online_stock_limit,sell_online").eq("product_id", params.id).order("id", { ascending: true }),
+        supabase.from("product_variants").select("id,size,color,barcode,mrp,online_mrp,online_price,stock,online_stock_limit,sell_online").eq("product_id", params.id).order("id", { ascending: true }),
         supabase.from("product_design_units").select("id,product_id,parent_variant_id,parent_barcode,design_name,image_url,status,sort_order").eq("product_id", params.id).neq("status", "hidden").order("sort_order", { ascending: true }).order("id", { ascending: true }),
-        supabase.from("product_design_unit_variants").select("id,design_unit_id,variant_id,status,mrp,online_price,online_quantity").eq("product_id", params.id).neq("status", "hidden").order("id", { ascending: true }),
+        supabase.from("product_design_unit_variants").select("id,design_unit_id,variant_id,status,mrp,online_mrp,online_price,online_quantity").eq("product_id", params.id).neq("status", "hidden").order("id", { ascending: true }),
       ]);
 
       if (variantError) {
@@ -689,7 +694,11 @@ export default function ProductPage() {
         (row) => ({
           id: Number(row.id || 0),
           size: typeof row.size === "string" ? row.size.trim() : "",
+          color: typeof row.color === "string" ? row.color.trim() : "",
           barcode: typeof row.barcode === "string" ? row.barcode.trim() : "",
+          mrp: Math.max(0, Number(row.mrp || 0)),
+          onlineMrp: Math.max(0, Number(row.online_mrp || 0)),
+          onlinePrice: Math.max(0, Number(row.online_price || 0)),
           stock: Math.max(0, Number(row.stock || 0)),
           onlineStockLimit:
             row.online_stock_limit === null || row.online_stock_limit === undefined
@@ -747,6 +756,7 @@ export default function ProductPage() {
               variantId: Number(unit.parentVariantId),
               status: unit.status === "sold_out" ? "sold_out" : "available",
               mrp: null,
+              onlineMrp: null,
               onlinePrice: null,
               onlineQuantity: unit.status === "sold_out" ? 0 : 1,
             }))
@@ -765,6 +775,10 @@ export default function ProductPage() {
                 row.mrp === null || row.mrp === undefined
                   ? null
                   : Number(row.mrp || 0),
+              onlineMrp:
+                row.online_mrp === null || row.online_mrp === undefined
+                  ? null
+                  : Number(row.online_mrp || 0),
               onlinePrice:
                 row.online_price === null || row.online_price === undefined
                   ? null
@@ -1087,15 +1101,45 @@ export default function ProductPage() {
   function designHasAvailableSize(designUnitId: number) { return availableDesignVariantLinks.some((link) => link.designUnitId === designUnitId); }
   function isSelectedDesignSizeAvailable() {
     if (!designMode || !selectedDesignId || !selectedSize) return !designMode;
-    const variant = variantRefs.find((item) => item.size === selectedSize);
+    const variant = variantRefs.find(
+      (item) =>
+        item.size === selectedSize &&
+        (!selectedColor || !item.color || item.color === selectedColor)
+    );
     if (!variant) return false;
     return availableDesignVariantLinks.some((link) => link.designUnitId === selectedDesignId && link.variantId === variant.id);
   }
 
   const selectedVariantForPrice = useMemo(() => {
-    if (!designMode || !selectedDesignId || !selectedSize) return null;
-    return variantRefs.find((variant) => variant.size === selectedSize) || null;
-  }, [designMode, selectedDesignId, selectedSize, variantRefs]);
+    if (!selectedSize) return null;
+
+    const matchingVariants = variantRefs.filter(
+      (variant) =>
+        variant.size === selectedSize &&
+        (!selectedColor || !variant.color || variant.color === selectedColor)
+    );
+
+    if (!matchingVariants.length) return null;
+
+    if (designMode && selectedDesignId) {
+      const linkedVariantId = availableDesignVariantLinks.find(
+        (link) =>
+          link.designUnitId === selectedDesignId &&
+          matchingVariants.some((variant) => variant.id === link.variantId)
+      )?.variantId;
+
+      return matchingVariants.find((variant) => variant.id === linkedVariantId) || null;
+    }
+
+    return matchingVariants.find((variant) => variant.stock > 0) || matchingVariants[0] || null;
+  }, [
+    designMode,
+    selectedDesignId,
+    selectedSize,
+    selectedColor,
+    variantRefs,
+    availableDesignVariantLinks,
+  ]);
 
   const selectedDesignPriceLink = useMemo(() => {
     if (!selectedDesignId || !selectedVariantForPrice) return null;
@@ -1111,19 +1155,32 @@ export default function ProductPage() {
   }, [designVariantLinks, selectedDesignId, selectedVariantForPrice]);
 
   const parentPrice = Number(product?.price ?? 0);
-  const parentMrp = Number(product?.mrp ?? parentPrice + 200);
+  const parentMrp = Number(product?.online_mrp ?? product?.mrp ?? parentPrice + 200);
 
+  const designOnlinePrice = Number(selectedDesignPriceLink?.onlinePrice || 0);
+  const variantOnlinePrice = Number(selectedVariantForPrice?.onlinePrice || 0);
   const price =
-    selectedDesignPriceLink?.onlinePrice &&
-    selectedDesignPriceLink.onlinePrice > 0
-      ? selectedDesignPriceLink.onlinePrice
-      : parentPrice;
+    designOnlinePrice > 0
+      ? designOnlinePrice
+      : variantOnlinePrice > 0
+        ? variantOnlinePrice
+        : parentPrice;
 
-  const mrp =
-    selectedDesignPriceLink?.mrp &&
-    selectedDesignPriceLink.mrp > 0
-      ? Math.max(selectedDesignPriceLink.mrp, price)
-      : Math.max(parentMrp, price);
+  const designOnlineMrp = Number(selectedDesignPriceLink?.onlineMrp || 0);
+  const designTagMrp = Number(selectedDesignPriceLink?.mrp || 0);
+  const variantOnlineMrp = Number(selectedVariantForPrice?.onlineMrp || 0);
+  const variantTagMrp = Number(selectedVariantForPrice?.mrp || 0);
+  const selectedMrp =
+    designOnlineMrp > 0
+      ? designOnlineMrp
+      : designTagMrp > 0
+        ? designTagMrp
+        : variantOnlineMrp > 0
+          ? variantOnlineMrp
+          : variantTagMrp > 0
+            ? variantTagMrp
+            : parentMrp;
+  const mrp = Math.max(selectedMrp, price);
 
   const savings = Math.max(mrp - price, 0);
   const calculatedDiscount =
@@ -1131,7 +1188,19 @@ export default function ProductPage() {
       ? Math.round(((mrp - price) / mrp) * 100)
       : 0;
   const savedDiscount = Math.max(0, Number(product?.discount_percent ?? 0));
-  const discount = savedDiscount > 0 ? savedDiscount : calculatedDiscount;
+  const hasSpecificVariantPrice =
+    designOnlinePrice > 0 ||
+    variantOnlinePrice > 0 ||
+    designOnlineMrp > 0 ||
+    designTagMrp > 0 ||
+    variantOnlineMrp > 0 ||
+    variantTagMrp > 0;
+  const discount =
+    hasSpecificVariantPrice
+      ? calculatedDiscount
+      : savedDiscount > 0
+        ? savedDiscount
+        : calculatedDiscount;
   const stock = availableStock;
   const isNewArrival = isEnabled(product?.is_new_arrival);
   const isFeatured = isEnabled(product?.is_featured);
@@ -1147,29 +1216,29 @@ export default function ProductPage() {
 
   function selectSize(size: string) {
     if (designMode) {
-      const variant = variantRefs.find((item) => item.size === size);
+      const variant = variantRefs.find(
+        (item) =>
+          item.size === size &&
+          (!selectedColor || !item.color || item.color === selectedColor)
+      );
       const allowed = variant && selectedDesignId && availableDesignVariantLinks.some((link) => link.designUnitId === selectedDesignId && link.variantId === variant.id);
       if (!allowed) return;
     }
     setSelectedSize(size); setQuantity(1);
   }
 
-  function getSelectedDesignVariantForCart() {
-    if (!designMode || !selectedDesignId || !selectedSize) return null;
-
-    const variant = variantRefs.find(
-      (item) => item.size === selectedSize
-    );
+  function getSelectedVariantForCart() {
+    const variant = selectedVariantForPrice;
     if (!variant) return null;
+
+    if (!designMode || !selectedDesignId) return variant;
 
     const link = availableDesignVariantLinks.find(
       (item) =>
         item.designUnitId === selectedDesignId &&
         item.variantId === variant.id
     );
-    if (!link) return null;
-
-    return variant;
+    return link ? variant : null;
   }
 
   async function addToCart(goToCart = true): Promise<boolean> {
@@ -1210,7 +1279,7 @@ export default function ProductPage() {
         return false;
       }
 
-      const selectedCartVariant = getSelectedDesignVariantForCart();
+      const selectedCartVariant = getSelectedVariantForCart();
 
       if (designMode && !selectedCartVariant) {
         throw new Error(
@@ -1225,6 +1294,12 @@ export default function ProductPage() {
         .eq("product_id", product.id)
         .eq("size", selectedSize)
         .eq("image", selectedImage || images[0] || "");
+
+      if (selectedCartVariant) {
+        existingItemQuery = existingItemQuery.eq("variant_id", selectedCartVariant.id);
+      } else {
+        existingItemQuery = existingItemQuery.is("variant_id", null);
+      }
 
       if (designMode && selectedDesignId) {
         existingItemQuery = existingItemQuery.eq(
@@ -1244,6 +1319,8 @@ export default function ProductPage() {
             quantity: designMode
               ? 1
               : Number(existingItem.quantity || 0) + quantity,
+            price,
+            barcode: selectedCartVariant?.barcode || null,
           })
           .eq("id", existingItem.id);
 
@@ -1265,14 +1342,8 @@ export default function ProductPage() {
             designMode && selectedDesignId
               ? selectedDesignId
               : null,
-          variant_id:
-            designMode && selectedCartVariant
-              ? selectedCartVariant.id
-              : null,
-          barcode:
-            designMode && selectedCartVariant
-              ? selectedCartVariant.barcode || null
-              : null,
+          variant_id: selectedCartVariant?.id || null,
+          barcode: selectedCartVariant?.barcode || null,
         });
 
         if (error) throw error;
