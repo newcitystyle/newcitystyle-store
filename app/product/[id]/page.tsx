@@ -1111,11 +1111,11 @@ export default function ProductPage() {
   }
 
   const selectedVariantForPrice = useMemo(() => {
-    if (!selectedSize) return null;
+    if (!selectedSize && sizes.length > 0) return null;
 
     const matchingVariants = variantRefs.filter(
       (variant) =>
-        variant.size === selectedSize &&
+        (selectedSize ? variant.size === selectedSize : !variant.size) &&
         (!selectedColor || !variant.color || variant.color === selectedColor)
     );
 
@@ -1137,6 +1137,7 @@ export default function ProductPage() {
     selectedDesignId,
     selectedSize,
     selectedColor,
+    sizes,
     variantRefs,
     availableDesignVariantLinks,
   ]);
