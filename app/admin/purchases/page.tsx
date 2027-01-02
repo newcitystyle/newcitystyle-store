@@ -591,28 +591,45 @@ export default function PurchasesPage() {
               ].join(","),
             )
             .order("created_at", { ascending: false }),
-          supabase
-            .from("product_variants")
-            .select(
-              [
-                "id",
-                "product_id",
-                "size",
-                "color",
-                "sku",
-                "barcode",
-                "purchase_price",
-                "selling_price",
-                "mrp",
-                "stock",
-                "tax_percent",
-                "cess_percent",
-                "sell_online",
-                "online_stock_limit",
-                "is_active",
-              ].join(","),
-            )
-            .eq("is_active", true),
+          (async () => {
+            const allVariants: VariantRow[] = [];
+
+            for (let offset = 0; ; offset += 1000) {
+              const { data, error } = await supabase
+                .from("product_variants")
+                .select(
+                  [
+                    "id",
+                    "product_id",
+                    "size",
+                    "color",
+                    "sku",
+                    "barcode",
+                    "purchase_price",
+                    "selling_price",
+                    "mrp",
+                    "stock",
+                    "tax_percent",
+                    "cess_percent",
+                    "sell_online",
+                    "online_stock_limit",
+                    "is_active",
+                  ].join(","),
+                )
+                .eq("is_active", true)
+                .order("id", { ascending: true })
+                .range(offset, offset + 999);
+
+              if (error) throw error;
+
+              const batch = (data || []) as unknown as VariantRow[];
+              allVariants.push(...batch);
+
+              if (batch.length < 1000) break;
+            }
+
+            return { data: allVariants, error: null };
+          })(),
         ]);
 
       if (supplierResponse.error) throw supplierResponse.error;
@@ -1139,8 +1156,7 @@ export default function PurchasesPage() {
           .join(" ")
           .toLowerCase()
           .includes(query),
-      )
-      .slice(0, 20);
+      );
   }, [productSearch, products]);
 
   const subtotal = useMemo(

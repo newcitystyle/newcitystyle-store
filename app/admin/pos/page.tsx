@@ -3072,41 +3072,60 @@ const [ownerBusinessSettings, setOwnerBusinessSettings] =
     }
 
     try {
-      const { data: productRows, error: productsError } =
-        await supabase
-          .from("products")
-          .select(
-            [
-              "id",
-              "name",
-              "category",
-              "subcategory",
-              "brand",
-              "price",
-              "mrp",
-              "stock",
-              "sku",
-              "barcode",
-              "image",
-              "image_url",
-              "images",
-              "colors",
-              "sizes",
-              "tax_percent",
-              "is_active",
-              "status",
-            ].join(",")
-          )
-          .order("created_at", {
-            ascending: false,
-          });
+      // Load every product in stable pages; no total catalogue limit.
+      const productPageSize = 1000;
+      const safeProductRows: ProductRow[] = [];
 
-      if (productsError) {
-        throw productsError;
+      for (
+        let productOffset = 0;
+        ;
+        productOffset += productPageSize
+      ) {
+        const { data: productPage, error: productsError } =
+          await supabase
+            .from("products")
+            .select(
+              [
+                "id",
+                "name",
+                "category",
+                "subcategory",
+                "brand",
+                "price",
+                "mrp",
+                "stock",
+                "sku",
+                "barcode",
+                "image",
+                "image_url",
+                "images",
+                "colors",
+                "sizes",
+                "tax_percent",
+                "is_active",
+                "status",
+              ].join(",")
+            )
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(
+              productOffset,
+              productOffset + productPageSize - 1
+            );
+
+        if (productsError) {
+          throw new Error(
+            `Unable to load complete product catalogue (page starting at ${productOffset}): ${productsError.message}`
+          );
+        }
+
+        const pageRows = (productPage || []) as unknown as ProductRow[];
+        safeProductRows.push(...pageRows);
+
+        if (pageRows.length < productPageSize) {
+          break;
+        }
       }
-
-      const safeProductRows =
-  (productRows || []) as unknown as ProductRow[];
 
       // Supabase REST returns at most 1,000 rows per request by default.
       // The live catalogue now exceeds that limit, so fetch every active
