@@ -105,17 +105,14 @@ type ProductDesignUnit = {
 
 
 type ProductDesignLink = {
-
   id: number;
-
   product_id: number;
-
   design_unit_id: number;
-
   variant_id: number;
-
   status?: string | null;
-
+  mrp?: number | string | null;
+  online_price?: number | string | null;
+  online_quantity?: number | string | null;
 };
 
 
@@ -544,7 +541,7 @@ function SearchPageContent() {
 
             .from("product_design_unit_variants")
 
-            .select("id,product_id,design_unit_id,variant_id,status")
+            .select("id,product_id,design_unit_id,variant_id,status,mrp,online_price,online_quantity")
 
             .in("product_id", productIds)
 
@@ -627,10 +624,45 @@ function SearchPageContent() {
         if (availableDesigns.length > 0) {
 
           availableDesigns.forEach((design, index) => {
+            const availableLinksForDesign = designLinks.filter(
+              (link) =>
+                Number(link.product_id) === parentId &&
+                Number(link.design_unit_id) === Number(design.id) &&
+                link.status === "available" &&
+                (link.online_quantity === null ||
+                  link.online_quantity === undefined ||
+                  Number(link.online_quantity) > 0)
+            );
+
+            // Match Product Detail: display this design's linked online_price.
+            const designOnlinePrices = availableLinksForDesign
+              .map((link) => Number(link.online_price ?? 0))
+              .filter((value) => Number.isFinite(value) && value > 0);
+
+            const designMrps = availableLinksForDesign
+              .map((link) => Number(link.mrp ?? 0))
+              .filter((value) => Number.isFinite(value) && value > 0);
+
+            const designPrice =
+              designOnlinePrices.length > 0
+                ? Math.min(...designOnlinePrices)
+                : getPrice(parent);
+
+            const designMrp =
+              designMrps.length > 0
+                ? Math.max(designPrice, Math.min(...designMrps))
+                : Math.max(designPrice, getMrp(parent));
+
+            const designDiscount =
+              designMrp > designPrice && designMrp > 0
+                ? Math.round(((designMrp - designPrice) / designMrp) * 100)
+                : 0;
 
             expandedProducts.push({
-
               ...parent,
+              price: designPrice,
+              mrp: designMrp,
+              discount_percent: designDiscount,
 
               name: design.design_name?.trim() || `${parentName} Design ${index + 1}`,
 
